@@ -112,7 +112,7 @@ async function schedulingRow(ctx: { db: import("../_generated/server").QueryCtx[
 export const readyToSchedule = query({
   args: { token: v.string() },
   handler: async (ctx, args) => {
-    await requireStaff(ctx, args.token);
+    await requireStaff(ctx, args.token, ["operations"]);
     const booked = await ctx.db
       .query("quoteRequests")
       .withIndex("by_crmStatus", (q) => q.eq("crmStatus", "booked"))
@@ -161,7 +161,7 @@ export const schedulingForLead = query({
 export const resourceJobs = query({
   args: { token: v.string(), from: v.string() },
   handler: async (ctx, args) => {
-    await requireStaff(ctx, args.token);
+    await requireStaff(ctx, args.token, ["operations"]);
     const jobs = await ctx.db
       .query("jobs")
       .withIndex("by_date", (q) => q.gte("date", args.from))
@@ -176,7 +176,7 @@ export const resourceJobs = query({
 export const listJobs = query({
   args: { token: v.string(), from: v.string(), to: v.string() },
   handler: async (ctx, args) => {
-    await requireStaff(ctx, args.token);
+    await requireStaff(ctx, args.token, ["operations"]);
     return await ctx.db
       .query("jobs")
       .withIndex("by_date", (q) => q.gte("date", args.from).lte("date", args.to))

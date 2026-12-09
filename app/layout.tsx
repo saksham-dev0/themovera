@@ -1,22 +1,10 @@
 import type { Metadata } from "next";
-import { Poppins, Mulish } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { organizationSchema, websiteSchema } from "@/lib/schema";
 import { OG_IMAGE, SITE_NAME, SITE_URL } from "@/lib/seo";
-
-const poppins = Poppins({
-  variable: "--font-poppins",
-  subsets: ["latin"],
-  weight: ["600", "700"],
-});
-
-const mulish = Mulish({
-  variable: "--font-mulish",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
+import { brandFontVars } from "@/lib/fonts";
 
 // Google tag (gtag.js), loaded on every route via the root layout.
 // One gtag.js load serves both the Analytics and Ads IDs.
@@ -79,7 +67,7 @@ export default function RootLayout({
   return (
     <html
       lang="en-AU"
-      className={`${poppins.variable} ${mulish.variable} h-full antialiased`}
+      className={`${brandFontVars} h-full antialiased`}
     >
       <head>
         <script

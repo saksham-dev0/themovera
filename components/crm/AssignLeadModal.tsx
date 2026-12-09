@@ -6,7 +6,7 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useSession } from "./session";
 import { draftFromLead, type JobDraft } from "./JobModal";
-import { Chip, Loading, Modal, TextInput } from "./ui";
+import { Chip, Loading, Modal, SearchInput } from "./ui";
 import { leadStatusMeta, type LeadStatus } from "@/lib/crm/constants";
 import { shortDate } from "@/lib/crm/format";
 
@@ -40,13 +40,13 @@ export function AssignLeadModal({
 
   return (
     <Modal open={open} onClose={onClose} title={title}>
-      <TextInput autoFocus placeholder="Search name, phone, suburb, #ref…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <p className="m-0 mt-2 pl-1 text-xs text-ink-400">Open leads without a scheduled job. Booked leads are listed first.</p>
-      <div className="mt-3 flex max-h-[55vh] flex-col gap-1.5 overflow-y-auto">
+      <SearchInput autoFocus placeholder="Search name, phone, suburb, #ref…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <p className="m-0 mt-2 text-xs text-crm-ink-600">Open leads without a scheduled job. Booked leads are listed first.</p>
+      <div className="-mx-2 mt-3 flex max-h-[55vh] flex-col overflow-y-auto">
         {!rows ? (
           <Loading />
         ) : matches.length === 0 ? (
-          <div className="py-8 text-center text-sm text-ink-400">No matching leads.</div>
+          <div className="py-8 text-center text-[13px] text-crm-ink-600">No matching leads.</div>
         ) : (
           matches.map((r) => {
             const s = leadStatusMeta(r.status as LeadStatus);
@@ -58,13 +58,13 @@ export function AssignLeadModal({
                   onPick(draftFromLead(r, preset));
                   setQ("");
                 }}
-                className="flex items-center justify-between gap-3 rounded-sm border-[1.5px] border-border bg-white px-3 py-2.5 text-left transition-colors hover:border-teal-500 hover:bg-teal-50 cursor-pointer"
+                className="flex items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-crm-fill cursor-pointer"
               >
                 <span className="min-w-0">
-                  <span className="block font-display text-sm font-semibold text-ink-800">
-                    {r.name} {r.reference && <span className="font-sans text-xs font-normal text-ink-400">#{r.reference}</span>}
+                  <span className="block text-sm font-medium text-crm-ink">
+                    {r.name} {r.reference && <span className="font-sans text-xs font-normal text-crm-ink-400">#{r.reference}</span>}
                   </span>
-                  <span className="block truncate text-xs text-ink-400">
+                  <span className="block truncate text-xs text-crm-ink-600">
                     {shortDate(r.moveDate)} · {r.movingFrom}
                     {r.movingTo && ` → ${r.movingTo}`}
                   </span>

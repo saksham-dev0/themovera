@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label } from "@/components/ui/Input";
 import { melbourneDate, useMelbourneToday } from "@/lib/dates";
+import { checkPhoneValidity, isValidAuPhone, PHONE_ERROR } from "@/lib/phone";
 
 function QuoteFormInner({ defaultLocation = "" }: { defaultLocation?: string }) {
   const [submitted, setSubmitted] = useState(false);
@@ -27,6 +28,10 @@ function QuoteFormInner({ defaultLocation = "" }: { defaultLocation?: string }) 
     const moveDate = String(formData.get("moveDate") ?? "");
     if (!moveDate || moveDate < melbourneDate(0)) {
       setError("Please choose today or a future date for your move.");
+      return;
+    }
+    if (!isValidAuPhone(String(formData.get("phone") ?? ""))) {
+      setError(PHONE_ERROR);
       return;
     }
 
@@ -92,7 +97,7 @@ function QuoteFormInner({ defaultLocation = "" }: { defaultLocation?: string }) 
             <Label htmlFor="quote-phone" className="text-xs uppercase tracking-wide">
               Phone number
             </Label>
-            <Input id="quote-phone" name="phone" type="tel" placeholder="04XX XXX XXX" required className="bg-white" />
+            <Input id="quote-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="04XX XXX XXX" required onChange={(e) => checkPhoneValidity(e.currentTarget)} className="bg-white" />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="quote-email" className="text-xs uppercase tracking-wide">

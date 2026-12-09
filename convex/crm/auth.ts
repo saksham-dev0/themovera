@@ -1,4 +1,5 @@
 import { ConvexError, v } from "convex/values";
+import { internal } from "../_generated/api";
 import { internalMutation, internalQuery, mutation, query } from "../_generated/server";
 import { staffRole } from "../schema";
 import { requireStaff, requireStaffMutation } from "./session";
@@ -13,6 +14,7 @@ const staffPublic = v.object({
   email: v.string(),
   role: staffRole,
   active: v.boolean(),
+  commissionRate: v.optional(v.number()),
 });
 
 /** Current user for the session, or null when signed out/expired. */
@@ -49,7 +51,14 @@ export const listStaff = query({
   handler: async (ctx, args) => {
     await requireStaff(ctx, args.token);
     const rows = await ctx.db.query("staff").take(200);
-    return rows.map((s) => ({ _id: s._id, name: s.name, email: s.email, role: s.role, active: s.active }));
+    return rows.map((s) => ({
+      _id: s._id,
+      name: s.name,
+      email: s.email,
+      role: s.role,
+      active: s.active,
+      ...(s.commissionRate !== undefined ? { commissionRate: s.commissionRate } : {}),
+    }));
   },
 });
 
@@ -59,6 +68,7 @@ export const updateStaff = mutation({
     staffId: v.id("staff"),
     role: staffRole,
     active: v.boolean(),
+    commissionRate: v.optional(v.number()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
@@ -66,13 +76,61 @@ export const updateStaff = mutation({
     if (me._id === args.staffId && (!args.active || args.role !== "admin")) {
       throw new ConvexError("You can't remove your own admin access.");
     }
-    await ctx.db.patch("staff", args.staffId, { role: args.role, active: args.active });
+    await ctx.db.patch("staff", args.staffId, {
+      role: args.role,
+      active: args.active,
+      ...(args.commissionRate !== undefined ? { commissionRate: Math.min(100, Math.max(0, args.commissionRate)) } : {}),
+    });
     if (!args.active) {
       const sessions = await ctx.db
         .query("sessions")
         .withIndex("by_staffId", (q) => q.eq("staffId", args.staffId))
         .take(100);
       for (const s of sessions) await ctx.db.delete("sessions", s._id);
+    }
+    return null;
+  },
+});
+
+/**
+ * Permanently remove a staff account. Signs them out everywhere and unassigns
+ * the leads they owned. Their past activity stays on each lead's timeline.
+ */
+export const removeStaff = mutation({
+  args: { token: v.string(), staffId: v.id("staff") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requireStaffMutation(ctx, args.token, ["admin"]);
+    if (me._id === args.staffId) throw new ConvexError("You can't delete your own account.");
+    const target = await ctx.db.get("staff", args.staffId);
+    if (target === null) return null;
+    await ctx.db.delete("staff", args.staffId);
+    await ctx.runMutation(internal.crm.auth.cleanupRemovedStaff, { staffId: args.staffId });
+    return null;
+  },
+});
+
+const CLEANUP_BATCH = 200;
+
+/** Deletes sessions and unassigns owned leads in batches, rescheduling until done. */
+export const cleanupRemovedStaff = internalMutation({
+  args: { staffId: v.id("staff") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const sessions = await ctx.db
+      .query("sessions")
+      .withIndex("by_staffId", (q) => q.eq("staffId", args.staffId))
+      .take(CLEANUP_BATCH);
+    for (const s of sessions) await ctx.db.delete("sessions", s._id);
+
+    const leads = await ctx.db
+      .query("quoteRequests")
+      .withIndex("by_ownerId", (q) => q.eq("ownerId", args.staffId))
+      .take(CLEANUP_BATCH);
+    for (const l of leads) await ctx.db.patch("quoteRequests", l._id, { ownerId: undefined });
+
+    if (sessions.length === CLEANUP_BATCH || leads.length === CLEANUP_BATCH) {
+      await ctx.scheduler.runAfter(0, internal.crm.auth.cleanupRemovedStaff, args);
     }
     return null;
   },

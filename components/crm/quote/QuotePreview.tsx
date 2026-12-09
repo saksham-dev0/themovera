@@ -3,8 +3,12 @@
 import { computeQuote, type EstimateData } from "@/convex/crm/quoteMath";
 import { slotMeta } from "@/lib/crm/constants";
 import { money, shortDate } from "@/lib/crm/format";
+import { brandFontVars } from "@/lib/fonts";
 
-/** The customer-facing quotation document (also what gets printed / PDF'd). */
+/**
+ * The customer-facing quotation document (also what gets printed / PDF'd).
+ * Keeps Movera brand fonts and colours even though the CRM around it uses Orchid.
+ */
 export function QuotePreview({ data, number, createdAt }: { data: EstimateData; number: number; createdAt: number }) {
   const t = computeQuote(data);
   const m = data.moveInfo;
@@ -33,7 +37,7 @@ export function QuotePreview({ data, number, createdAt }: { data: EstimateData; 
   if (t.fuelLevy) rows.push(["Fuel levy", "", t.fuelLevy]);
 
   return (
-    <div id="quote-print" className="rounded-[12px] border border-border bg-white p-6 text-sm text-ink-800 sm:p-8">
+    <div id="quote-print" className={`${brandFontVars} rounded-[12px] border border-border bg-white p-6 font-sans text-sm text-ink-800 sm:p-8`}>
       <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-ink-900 pb-4">
         <div>
           <div className="font-display text-2xl font-bold tracking-[3px] text-ink-800">MOVERA</div>

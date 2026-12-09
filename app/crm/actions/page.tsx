@@ -8,7 +8,8 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { PageHeader } from "@/components/crm/CrmShell";
 import { useCan, useSession } from "@/components/crm/session";
-import { Btn, Chip, Empty, Loading, Modal, Tabs, TextInput, errorText } from "@/components/crm/ui";
+import { Icon } from "@/components/crm/icons";
+import { Btn, Chip, Empty, Loading, Modal, Notice, SearchInput, Tabs, errorText, linkBtn } from "@/components/crm/ui";
 import { ESTIMATE_STATUSES, estimateStatusMeta, leadStatusMeta, type EstimateStatus } from "@/lib/crm/constants";
 import { money, shortDate, timeAgo } from "@/lib/crm/format";
 import { STEPS } from "@/components/crm/quote/steps";
@@ -32,9 +33,16 @@ export default function ActionsPage() {
   return (
     <>
       <PageHeader
-        title="Actions · Quotations"
+        title="Quotes"
         sub="Build a quote step by step: move info → inventory → materials → labour → storage → quotation."
-        actions={can("sales") && <Btn onClick={() => setPick(true)}>+ New quotation</Btn>}
+        actions={
+          can("sales") && (
+            <Btn onClick={() => setPick(true)}>
+              <Icon name="plus" size={14} strokeWidth={2.5} />
+              New quotation
+            </Btn>
+          )
+        }
       />
 
       <Tabs
@@ -46,17 +54,17 @@ export default function ActionsPage() {
           badge: s.id === "all" ? quotes.length : quotes.filter((q) => q.status === s.id).length,
         }))}
       />
-      {err && <div className="mb-3 rounded-sm bg-danger-bg px-3 py-2 text-sm text-danger">{err}</div>}
+      {err && <Notice>{err}</Notice>}
 
       {rows.length === 0 ? (
         <Empty>No quotations yet. Start one from a lead in Sales, or press “New quotation”.</Empty>
       ) : (
-        <div className="overflow-x-auto rounded-[12px] border border-border bg-white">
-          <table className="w-full min-w-[980px] border-collapse text-sm">
-            <thead className="bg-gray-50 text-left font-display text-[11px] uppercase tracking-[1px] text-ink-400">
-              <tr>
+        <div className="overflow-x-auto rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs">
+          <table className="w-full min-w-[980px] border-collapse text-[13px]">
+            <thead className="text-left text-xs text-crm-ink-600">
+              <tr className="border-b border-crm-border">
                 {["Quote", "Customer", "Move date", "Route", "Progress", "Total", "Status", "Updated", ""].map((h) => (
-                  <th key={h} className="px-3 py-2.5 font-semibold">
+                  <th key={h} className="px-3 py-2.5 font-medium">
                     {h}
                   </th>
                 ))}
@@ -66,38 +74,35 @@ export default function ActionsPage() {
               {rows.map((q) => {
                 const s = estimateStatusMeta(q.status);
                 return (
-                  <tr key={q._id} className="border-t border-border hover:bg-gray-50">
+                  <tr key={q._id} className="border-t border-crm-fill first:border-t-0 hover:bg-crm-hover">
                     <td className="px-3 py-2.5">
-                      <Link href={`/crm/actions/${q._id}`} className="font-semibold text-teal-500">
+                      <Link href={`/crm/actions/${q._id}`} className="font-semibold tabular-nums text-crm-accent-deep no-underline hover:underline">
                         Q-{q.number}
                       </Link>
                     </td>
-                    <td className="px-3 py-2.5 font-semibold text-ink-800">{q.customerName}</td>
-                    <td className="px-3 py-2.5 whitespace-nowrap">{shortDate(q.moveDate)}</td>
+                    <td className="px-3 py-2.5 font-medium text-crm-ink">{q.customerName}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-crm-ink">{shortDate(q.moveDate)}</td>
                     <td className="max-w-[240px] px-3 py-2.5">
-                      <div className="truncate">{q.from}</div>
-                      <div className="truncate text-xs text-ink-400">→ {q.to || "—"}</div>
+                      <div className="truncate text-crm-ink">{q.from}</div>
+                      <div className="truncate text-xs text-crm-ink-600">→ {q.to || "—"}</div>
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex gap-0.5">
                         {STEPS.map((st, i) => (
-                          <span key={st.id} title={st.label} className={`h-1.5 w-5 rounded-pill ${i <= q.step ? "bg-teal-500" : "bg-gray-100"}`} />
+                          <span key={st.id} title={st.label} className={`h-1.5 w-4 rounded-full ${i <= q.step ? "bg-crm-accent" : "bg-crm-fill-2"}`} />
                         ))}
                       </div>
                     </td>
-                    <td className="px-3 py-2.5 tabular-nums font-semibold">
+                    <td className="px-3 py-2.5 font-semibold tabular-nums text-crm-ink">
                       {q.low !== q.high ? `${money(q.low)}–${money(q.high)}` : money(q.total)}
                     </td>
                     <td className="px-3 py-2.5">
                       <Chip className={s.chip}>{s.label}</Chip>
                     </td>
-                    <td className="px-3 py-2.5 text-xs text-ink-400">{q.sentAt ? `sent ${timeAgo(q.sentAt)}` : timeAgo(q._creationTime)}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap text-xs text-crm-ink-400">{q.sentAt ? `sent ${timeAgo(q.sentAt)}` : timeAgo(q._creationTime)}</td>
                     <td className="px-3 py-2.5">
                       <div className="flex justify-end gap-1.5">
-                        <Link
-                          href={`/crm/actions/${q._id}`}
-                          className="inline-flex h-8 items-center rounded-sm border-[1.5px] border-teal-500 bg-white px-3 font-display text-xs font-semibold text-teal-500 no-underline hover:bg-teal-50"
-                        >
+                        <Link href={`/crm/actions/${q._id}`} className={linkBtn}>
                           {can("sales") ? "Edit" : "View"}
                         </Link>
                         {can("sales") && (
@@ -150,7 +155,7 @@ export default function ActionsPage() {
         title={toDelete ? `Delete Q-${toDelete.number}?` : ""}
         footer={
           <>
-            <Btn variant="ghost" onClick={() => setToDelete(null)}>
+            <Btn variant="secondary" onClick={() => setToDelete(null)}>
               Cancel
             </Btn>
             <Btn
@@ -177,8 +182,8 @@ export default function ActionsPage() {
         }
       >
         {toDelete && (
-          <p className="m-0 text-sm text-ink-600">
-            This permanently removes the {toDelete.status} quotation for <strong className="text-ink-800">{toDelete.customer}</strong>. The lead and its
+          <p className="m-0 text-sm text-crm-ink-600">
+            This permanently removes the {toDelete.status} quotation for <strong className="text-crm-ink">{toDelete.customer}</strong>. The lead and its
             activity history stay. This can&apos;t be undone.
           </p>
         )}
@@ -212,19 +217,19 @@ function PickLeadModal({ open, onClose }: { open: boolean; onClose: () => void }
 
   return (
     <Modal open={open} onClose={onClose} title="Which lead is this quote for?">
-      <TextInput autoFocus placeholder="Search leads…" value={q} onChange={(e) => setQ(e.target.value)} />
-      {err && <div className="mt-2 rounded-sm bg-danger-bg px-3 py-2 text-sm text-danger">{err}</div>}
-      <div className="mt-3 flex max-h-[50vh] flex-col divide-y divide-border overflow-y-auto">
+      <SearchInput autoFocus placeholder="Search leads…" value={q} onChange={(e) => setQ(e.target.value)} />
+      {err && <Notice className="mt-2">{err}</Notice>}
+      <div className="-mx-2 mt-3 flex max-h-[50vh] flex-col overflow-y-auto">
         {!leads ? (
           <Loading />
         ) : (
           matches.map((l) => {
             const s = leadStatusMeta(l.status);
             return (
-              <button key={l._id} type="button" onClick={() => start(l._id)} className="flex items-center justify-between gap-2 px-1 py-2.5 text-left hover:bg-gray-50 cursor-pointer">
+              <button key={l._id} type="button" onClick={() => start(l._id)} className="flex items-center justify-between gap-2 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-crm-fill cursor-pointer">
                 <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-ink-800">{l.name}</span>
-                  <span className="block truncate text-xs text-ink-400">
+                  <span className="block text-sm font-medium text-crm-ink">{l.name}</span>
+                  <span className="block truncate text-xs text-crm-ink-600">
                     {l.movingFrom} · {shortDate(l.moveDate)}
                   </span>
                 </span>

@@ -8,13 +8,13 @@ export type ResourceKind = "trucker" | "subcontractor" | "crew";
 export type Role = "admin" | "sales" | "operations";
 
 export const LEAD_STATUSES: { id: LeadStatus; label: string; dot: string; chip: string; col: string }[] = [
-  { id: "new", label: "New", dot: "bg-sky-500", chip: "bg-sky-50 text-sky-800 border-sky-200", col: "border-t-sky-500" },
-  { id: "contacted", label: "Contacted", dot: "bg-indigo-500", chip: "bg-indigo-50 text-indigo-800 border-indigo-200", col: "border-t-indigo-500" },
-  { id: "quoted", label: "Quote sent", dot: "bg-amber-500", chip: "bg-amber-50 text-amber-800 border-amber-200", col: "border-t-amber-500" },
-  { id: "follow_up", label: "Follow-up", dot: "bg-orange-500", chip: "bg-orange-50 text-orange-800 border-orange-200", col: "border-t-orange-500" },
-  { id: "scheduled", label: "Scheduled", dot: "bg-violet-500", chip: "bg-violet-50 text-violet-800 border-violet-200", col: "border-t-violet-500" },
-  { id: "booked", label: "Closed – Booked", dot: "bg-emerald-500", chip: "bg-emerald-50 text-emerald-800 border-emerald-200", col: "border-t-emerald-500" },
-  { id: "lost", label: "Closed – Lost", dot: "bg-rose-500", chip: "bg-rose-50 text-rose-800 border-rose-200", col: "border-t-rose-500" },
+  { id: "new", label: "New", dot: "bg-crm-accent", chip: "bg-crm-accent-tint text-crm-accent-deep border-crm-accent-tint", col: "border-t-crm-accent" },
+  { id: "contacted", label: "Contacted", dot: "bg-indigo-500", chip: "bg-indigo-50 text-indigo-800 border-indigo-50 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-transparent", col: "border-t-indigo-500" },
+  { id: "quoted", label: "Quote sent", dot: "bg-crm-amber", chip: "bg-crm-amber-bg text-crm-amber-fg border-crm-amber-bg", col: "border-t-crm-amber" },
+  { id: "follow_up", label: "Follow-up", dot: "bg-orange-500", chip: "bg-orange-50 text-orange-800 border-orange-50 dark:bg-orange-500/15 dark:text-orange-300 dark:border-transparent", col: "border-t-orange-500" },
+  { id: "scheduled", label: "Scheduled", dot: "bg-violet-500", chip: "bg-violet-50 text-violet-800 border-violet-50 dark:bg-violet-500/15 dark:text-violet-300 dark:border-transparent", col: "border-t-violet-500" },
+  { id: "booked", label: "Closed – Booked", dot: "bg-crm-green", chip: "bg-crm-green-bg text-crm-green-fg border-crm-green-bg", col: "border-t-crm-green" },
+  { id: "lost", label: "Closed – Lost", dot: "bg-crm-red", chip: "bg-crm-red-bg text-crm-red-fg border-crm-red-bg", col: "border-t-crm-red" },
 ];
 
 export const leadStatusMeta = (s: LeadStatus) => LEAD_STATUSES.find((x) => x.id === s) ?? LEAD_STATUSES[0];
@@ -31,40 +31,40 @@ export const LOST_REASONS = [
 
 /** Colour-coded job windows — shown on the schedule board and job cards. */
 export const TIME_SLOTS: { id: TimeSlot; label: string; window: string; start: string; card: string; dot: string; text: string }[] = [
-  { id: "early", label: "Early morning", window: "6–8am", start: "06:00", card: "bg-indigo-50 border-indigo-300", dot: "bg-indigo-500", text: "text-indigo-900" },
-  { id: "morning", label: "Morning", window: "8–11am", start: "08:00", card: "bg-amber-50 border-amber-300", dot: "bg-amber-500", text: "text-amber-900" },
-  { id: "midday", label: "Midday", window: "11am–1pm", start: "11:00", card: "bg-orange-50 border-orange-300", dot: "bg-orange-500", text: "text-orange-900" },
-  { id: "afternoon", label: "Afternoon", window: "1–4pm", start: "13:00", card: "bg-sky-50 border-sky-300", dot: "bg-sky-500", text: "text-sky-900" },
-  { id: "evening", label: "Evening", window: "4–7pm", start: "16:00", card: "bg-purple-50 border-purple-300", dot: "bg-purple-600", text: "text-purple-900" },
+  { id: "early", label: "Early morning", window: "6–8am", start: "06:00", card: "bg-indigo-50 border-indigo-300 dark:bg-indigo-500/10 dark:border-indigo-500/40", dot: "bg-indigo-500", text: "text-indigo-900 dark:text-indigo-200" },
+  { id: "morning", label: "Morning", window: "8–11am", start: "08:00", card: "bg-crm-amber-bg border-crm-amber/50", dot: "bg-crm-amber", text: "text-crm-amber-fg" },
+  { id: "midday", label: "Midday", window: "11am–1pm", start: "11:00", card: "bg-orange-50 border-orange-300 dark:bg-orange-500/10 dark:border-orange-500/40", dot: "bg-orange-500", text: "text-orange-900 dark:text-orange-200" },
+  { id: "afternoon", label: "Afternoon", window: "1–4pm", start: "13:00", card: "bg-crm-accent-tint border-crm-accent/40", dot: "bg-crm-accent", text: "text-crm-accent-deep" },
+  { id: "evening", label: "Evening", window: "4–7pm", start: "16:00", card: "bg-purple-50 border-purple-300 dark:bg-purple-500/10 dark:border-purple-500/40", dot: "bg-purple-600", text: "text-purple-900 dark:text-purple-200" },
 ];
 
 export const slotMeta = (s: TimeSlot) => TIME_SLOTS.find((x) => x.id === s) ?? TIME_SLOTS[1];
 
 export const JOB_STATUSES: { id: JobStatus; label: string; chip: string }[] = [
-  { id: "unassigned", label: "Unassigned", chip: "bg-rose-50 text-rose-800 border-rose-200" },
-  { id: "assigned", label: "Assigned", chip: "bg-sky-50 text-sky-800 border-sky-200" },
-  { id: "confirmed", label: "Crew confirmed", chip: "bg-indigo-50 text-indigo-800 border-indigo-200" },
-  { id: "in_progress", label: "In progress", chip: "bg-amber-50 text-amber-800 border-amber-200" },
-  { id: "completed", label: "Completed", chip: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  { id: "cancelled", label: "Cancelled", chip: "bg-gray-100 text-ink-400 border-border" },
+  { id: "unassigned", label: "Unassigned", chip: "bg-crm-red-bg text-crm-red-fg border-crm-red-bg" },
+  { id: "assigned", label: "Assigned", chip: "bg-crm-accent-tint text-crm-accent-deep border-crm-accent-tint" },
+  { id: "confirmed", label: "Crew confirmed", chip: "bg-indigo-50 text-indigo-800 border-indigo-50 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-transparent" },
+  { id: "in_progress", label: "In progress", chip: "bg-crm-amber-bg text-crm-amber-fg border-crm-amber-bg" },
+  { id: "completed", label: "Completed", chip: "bg-crm-green-bg text-crm-green-fg border-crm-green-bg" },
+  { id: "cancelled", label: "Cancelled", chip: "bg-crm-fill text-crm-ink-400 border-crm-fill" },
 ];
 
 export const jobStatusMeta = (s: JobStatus) => JOB_STATUSES.find((x) => x.id === s) ?? JOB_STATUSES[0];
 
 export const ESTIMATE_STATUSES: { id: EstimateStatus; label: string; chip: string }[] = [
-  { id: "draft", label: "Draft", chip: "bg-gray-100 text-ink-600 border-border" },
-  { id: "sent", label: "Sent", chip: "bg-amber-50 text-amber-800 border-amber-200" },
-  { id: "accepted", label: "Accepted", chip: "bg-emerald-50 text-emerald-800 border-emerald-200" },
-  { id: "declined", label: "Declined", chip: "bg-rose-50 text-rose-800 border-rose-200" },
+  { id: "draft", label: "Draft", chip: "bg-crm-fill text-crm-ink-600 border-crm-fill" },
+  { id: "sent", label: "Sent", chip: "bg-crm-amber-bg text-crm-amber-fg border-crm-amber-bg" },
+  { id: "accepted", label: "Accepted", chip: "bg-crm-green-bg text-crm-green-fg border-crm-green-bg" },
+  { id: "declined", label: "Declined", chip: "bg-crm-red-bg text-crm-red-fg border-crm-red-bg" },
 ];
 
 export const estimateStatusMeta = (s: EstimateStatus) =>
   ESTIMATE_STATUSES.find((x) => x.id === s) ?? ESTIMATE_STATUSES[0];
 
-export const RESOURCE_KINDS: { id: ResourceKind; label: string; icon: string }[] = [
-  { id: "trucker", label: "Trucker", icon: "🚚" },
-  { id: "subcontractor", label: "Sub-contractor", icon: "🤝" },
-  { id: "crew", label: "In-house crew", icon: "👷" },
+export const RESOURCE_KINDS: { id: ResourceKind; label: string; icon: "truck" | "handshake" | "hardHat" }[] = [
+  { id: "trucker", label: "Trucker", icon: "truck" },
+  { id: "subcontractor", label: "Sub-contractor", icon: "handshake" },
+  { id: "crew", label: "In-house crew", icon: "hardHat" },
 ];
 
 export const LEAD_SOURCES = ["website", "landing-page", "phone", "google-ads", "referral", "repeat", "walk-in", "manual"];
@@ -250,3 +250,44 @@ export const PROPERTY_TYPES = ["House", "Apartment / unit", "Townhouse", "Office
 export const SIZE_OPTIONS = ["Single item", "Studio / 1 bedroom", "2 bedrooms", "3 bedrooms", "4 bedrooms", "5+ bedrooms"];
 export const ACCESS_OPTIONS = ["Ground", "Stairs", "Lift"];
 export const MOVE_TYPES = ["Residential", "Office", "Interstate", "Single item", "Storage only"];
+
+// ─────────────────────────── Billing & accounts ───────────────────────────
+
+export type InvoiceStatus = "draft" | "issued" | "paid" | "void";
+export type PayoutStatus = "quoted" | "approved" | "paid" | "void";
+
+export const INVOICE_STATUSES: { id: InvoiceStatus; label: string; chip: string }[] = [
+  { id: "draft", label: "Draft", chip: "bg-crm-fill text-crm-ink-600 border-crm-fill" },
+  { id: "issued", label: "Awaiting payment", chip: "bg-crm-amber-bg text-crm-amber-fg border-crm-amber-bg" },
+  { id: "paid", label: "Paid", chip: "bg-crm-green-bg text-crm-green-fg border-crm-green-bg" },
+  { id: "void", label: "Void", chip: "bg-crm-fill text-crm-ink-400 border-crm-fill" },
+];
+export const invoiceStatusMeta = (s: InvoiceStatus) => INVOICE_STATUSES.find((x) => x.id === s) ?? INVOICE_STATUSES[0];
+
+export const PAYOUT_STATUSES: { id: PayoutStatus; label: string; chip: string }[] = [
+  { id: "quoted", label: "Quoted", chip: "bg-crm-fill text-crm-ink-600 border-crm-fill" },
+  { id: "approved", label: "Owed", chip: "bg-crm-amber-bg text-crm-amber-fg border-crm-amber-bg" },
+  { id: "paid", label: "Paid", chip: "bg-crm-green-bg text-crm-green-fg border-crm-green-bg" },
+  { id: "void", label: "Void", chip: "bg-crm-fill text-crm-ink-400 border-crm-fill" },
+];
+export const payoutStatusMeta = (s: PayoutStatus) => PAYOUT_STATUSES.find((x) => x.id === s) ?? PAYOUT_STATUSES[0];
+
+/** Common on-the-day costs for the job sheet. */
+export const EXPENSE_PRESETS = ["Tolls", "Parking", "Fuel", "Truck hire", "Packing materials", "Tip / dump fee", "Equipment hire"];
+
+/** Typical reasons money is held back from a sub-contractor. */
+export const DEDUCTION_PRESETS = ["Damage claim", "Fuel advance", "Late arrival", "Missing paperwork", "Uniform / equipment", "Insurance excess", "Cash collected on job"];
+
+/** Manual account adjustments (positive pays out, negative deducts). */
+export const ADJUSTMENT_CATEGORIES: { label: string; sign: 1 | -1 }[] = [
+  { label: "Bonus", sign: 1 },
+  { label: "Commission", sign: 1 },
+  { label: "Reimbursement", sign: 1 },
+  { label: "Advance", sign: 1 },
+  { label: "Damage deduction", sign: -1 },
+  { label: "Advance recovery", sign: -1 },
+  { label: "Fine / penalty", sign: -1 },
+  { label: "Other deduction", sign: -1 },
+];
+
+export const PAYMENT_METHODS = ["Bank transfer", "Card", "Cash", "Deposit", "Cheque", "Other"];

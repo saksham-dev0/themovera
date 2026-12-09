@@ -11,13 +11,17 @@ import { JobModal, draftFromJob, draftFromLead, type JobDraft } from "@/componen
 import { AssignLeadModal } from "@/components/crm/AssignLeadModal";
 import { ScheduleCalendar } from "@/components/crm/Calendar";
 import { useCan, useSession } from "@/components/crm/session";
-import { Btn, Chip, Empty, Field, Loading, Modal, NumberInput, SelectInput, Tabs, TextArea, TextInput, errorText } from "@/components/crm/ui";
+import { Icon } from "@/components/crm/icons";
+import { Btn, Chip, Empty, Field, FilterButton, Loading, Modal, Notice, NumberInput, Panel, SelectInput, Tabs, TextArea, TextInput, errorText, linkBtn, metaChip } from "@/components/crm/ui";
 import { RESOURCE_KINDS, TIME_SLOTS, jobStatusMeta, slotMeta, type ResourceKind } from "@/lib/crm/constants";
 import { addDays, shortDate, telHref } from "@/lib/crm/format";
 import { useClock } from "@/lib/crm/useClock";
 import { TRUCKS } from "@/convex/crm/quoteMath";
+import { BillingTab } from "@/components/crm/billing/BillingTab";
+import Link from "next/link";
 
-type Tab = "ready" | "week" | "day" | "crew";
+type Tab = "ready" | "week" | "day" | "crew" | "billing";
+const TAB_IDS: Tab[] = ["ready", "week", "day", "crew", "billing"];
 
 export default function OperationsPage() {
   return (
@@ -32,7 +36,8 @@ function Operations() {
   const { today } = useClock(30);
   const params = useSearchParams();
   const ready = useQuery(api.crm.operations.readyToSchedule, { token });
-  const [tab, setTab] = useState<Tab>(params.get("date") ? "day" : "ready");
+  const tabParam = params.get("tab") as Tab | null;
+  const [tab, setTab] = useState<Tab>(tabParam && TAB_IDS.includes(tabParam) ? tabParam : params.get("date") ? "day" : "ready");
   const [draft, setDraft] = useState<JobDraft | null>(null);
   const [assign, setAssign] = useState<{ date?: string; assigneeIds?: Id<"resources">[]; name?: string } | null>(null);
 
@@ -41,20 +46,23 @@ function Operations() {
     { id: "week", label: "Calendar" },
     { id: "day", label: "Dispatch board" },
     { id: "crew", label: "Crew & sub-contractors" },
+    { id: "billing", label: "Job sheets & invoices" },
   ];
 
   return (
     <>
-      <PageHeader title="Operations" sub="Schedule booked jobs, assign truckers and sub-contractors, and run the day." />
+      <PageHeader title="Operations" sub="Schedule booked jobs, assign truckers and sub-contractors, run the day, then close jobs out with a job sheet and invoice." />
 
-      <Tabs value={tab} onChange={setTab} items={tabs} />
-
-      {(tab === "ready" || tab === "day") && <SlotLegend />}
+      <div className="flex flex-col gap-3">
+        <Tabs value={tab} onChange={setTab} items={tabs} />
+        {(tab === "ready" || tab === "day") && <SlotLegend />}
+      </div>
 
       {tab === "ready" && <ReadyList rows={ready} onSchedule={setDraft} />}
       {tab === "week" && <ScheduleCalendar today={today} onOpen={setDraft} onAdd={(date) => setAssign({ date })} />}
       {tab === "day" && <DayBoard initialDate={params.get("date") ?? today} onOpen={setDraft} />}
       {tab === "crew" && <CrewList today={today} onAssign={(r) => setAssign({ assigneeIds: [r._id], name: r.name })} />}
+      {tab === "billing" && <BillingTab today={today} />}
 
       <AssignLeadModal
         open={assign !== null}
@@ -73,11 +81,11 @@ function Operations() {
 
 function SlotLegend() {
   return (
-    <div className="mb-4 flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-x-4 gap-y-1.5">
       {TIME_SLOTS.map((s) => (
-        <span key={s.id} className={`inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 text-[11px] font-semibold ${s.card} ${s.text}`}>
-          <span className={`h-2 w-2 rounded-pill ${s.dot}`} />
-          {s.label} · {s.window}
+        <span key={s.id} className="inline-flex items-center gap-1.5 text-xs text-crm-ink-600">
+          <span className={`h-2 w-2 rounded-[2px] ${s.dot}`} />
+          {s.label} <span className="text-crm-ink-400">{s.window}</span>
         </span>
       ))}
     </div>
@@ -95,31 +103,31 @@ function ReadyList({ rows, onSchedule }: { rows: ReadyRow[] | undefined; onSched
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {rows.map((r) => (
-        <div key={r.leadId} className="rounded-[12px] border border-border bg-white p-4">
+        <div key={r.leadId} className="flex min-w-0 flex-col gap-3 rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs p-4">
           <div className="flex items-start justify-between gap-2">
-            <div>
-              <div className="font-display font-semibold text-ink-800">{r.name}</div>
-              <a href={telHref(r.phone)} className="text-xs text-teal-500">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="truncate text-sm font-semibold text-crm-ink">{r.name}</span>
+              <a href={telHref(r.phone)} className="w-fit text-[13px] text-crm-accent-deep no-underline hover:underline">
                 {r.phone}
               </a>
             </div>
-            {r.reference && <span className="text-xs text-ink-400">#{r.reference}</span>}
+            {r.reference && <span className="text-xs tabular-nums text-crm-ink-400">#{r.reference}</span>}
           </div>
-          <div className="mt-2 text-sm text-ink-600">
-            <div className="truncate">{r.movingFrom}</div>
-            <div className="truncate text-ink-400">→ {r.movingTo || "—"}</div>
+          <div className="flex flex-col gap-0.5 text-[13px]">
+            <span className="truncate text-crm-ink">{r.movingFrom}</span>
+            <span className="truncate text-crm-ink-600">→ {r.movingTo || "—"}</span>
           </div>
-          <div className="mt-3 flex flex-wrap gap-1">
-            <Chip className="border-border bg-gray-50 text-ink-600">📅 {shortDate(r.moveDate)}</Chip>
-            {r.bedrooms && <Chip className="border-border bg-gray-50 text-ink-600">{r.bedrooms}</Chip>}
-            <Chip className="border-border bg-gray-50 text-ink-600">
+          <div className="flex flex-wrap gap-1.5">
+            <Chip className={metaChip}>{shortDate(r.moveDate)}</Chip>
+            {r.bedrooms && <Chip className={metaChip}>{r.bedrooms}</Chip>}
+            <Chip className={metaChip}>
               {r.crewSize} crew · {r.trucks} truck · {r.estimatedHours}h
             </Chip>
-            {r.preferredTime && <Chip className="border-border bg-gray-50 text-ink-600">Prefers {r.preferredTime.split(" (")[0]}</Chip>}
+            {r.preferredTime && <Chip className={metaChip}>Prefers {r.preferredTime.split(" (")[0]}</Chip>}
           </div>
           {can("operations") && (
-            <Btn className="mt-4 w-full" onClick={() => onSchedule(draftFromLead(r))}>
-              Schedule & assign →
+            <Btn className="mt-auto w-full" onClick={() => onSchedule(draftFromLead(r))}>
+              Schedule & assign
             </Btn>
           )}
         </div>
@@ -143,23 +151,23 @@ function JobCard({ job, names, onOpen, compact = false }: { job: Doc<"jobs">; na
     <button
       type="button"
       onClick={onOpen}
-      className={`w-full rounded-sm border border-l-4 px-2.5 py-2 text-left cursor-pointer hover:shadow-raised ${slot.card} ${
+      className={`w-full rounded-lg border border-l-[3px] px-2.5 py-2 text-left cursor-pointer transition-shadow hover:shadow-crm-sm ${slot.card} ${
         job.status === "cancelled" ? "opacity-50 line-through" : ""
       }`}
     >
-      <div className={`flex items-center justify-between gap-1 text-[11px] font-bold ${slot.text}`}>
+      <div className={`flex items-center justify-between gap-1 text-[11px] font-semibold ${slot.text}`}>
         <span>
           {job.startTime ?? slot.window}
         </span>
         {!compact && <span className="font-semibold">{job.estimatedHours}h</span>}
       </div>
-      <div className="truncate text-sm font-semibold text-ink-800">{job.customerName}</div>
-      {!compact && <div className="truncate text-[11px] text-ink-600">{job.pickupAddress}</div>}
+      <div className="truncate text-[13px] font-semibold text-crm-ink">{job.customerName}</div>
+      {!compact && <div className="truncate text-[11px] text-crm-ink-600">{job.pickupAddress}</div>}
       <div className="mt-1 flex flex-wrap items-center gap-1">
         {who.length ? (
-          <span className="truncate text-[11px] text-ink-800">👷 {who.join(", ")}</span>
+          <span className="truncate text-[11px] text-crm-ink-600">{who.join(", ")}</span>
         ) : (
-          <Chip className="border-danger-border bg-danger-bg text-danger">Unassigned</Chip>
+          <Chip className="border-crm-red-bg bg-crm-red-bg text-crm-red-fg">Unassigned</Chip>
         )}
         {job.status !== "unassigned" && job.status !== "assigned" && <Chip className={st.chip}>{st.label}</Chip>}
       </div>
@@ -184,28 +192,31 @@ function DayBoard({ initialDate, onOpen }: { initialDate: string; onOpen: (d: Jo
 
   return (
     <>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Btn variant="outline" size="sm" onClick={() => setDate(addDays(date, -1))}>
-          ←
+      <div className="flex flex-wrap items-center gap-2">
+        <Btn variant="secondary" className="!w-[38px] !px-0" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">
+          <Icon name="chevronLeft" size={16} />
         </Btn>
-        <TextInput type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!w-auto" />
-        <Btn variant="outline" size="sm" onClick={() => setDate(addDays(date, 1))}>
-          →
+        <TextInput type="date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} className="!w-auto" aria-label="Date" />
+        <Btn variant="secondary" className="!w-[38px] !px-0" onClick={() => setDate(addDays(date, 1))} aria-label="Next day">
+          <Icon name="chevronRight" size={16} />
         </Btn>
-        <span className="ml-2 font-display text-sm font-semibold text-ink-800">{shortDate(date)}</span>
-        <span className="ml-auto text-xs text-ink-400">
+        <span className="ml-1 text-sm font-semibold text-crm-ink">{shortDate(date)}</span>
+        <span className="ml-auto text-xs text-crm-ink-600">
           {live.length} jobs · {resources.filter((r) => !busy.has(r._id)).length} crew free
         </span>
       </div>
 
-      <div className="-mx-4 overflow-x-auto px-4 lg:-mx-8 lg:px-8">
+      <div className="overflow-x-auto rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs p-2">
         <table className="w-full min-w-[1000px] border-separate border-spacing-1 text-sm">
           <thead>
             <tr>
-              <th className="w-48 text-left text-[11px] font-semibold uppercase tracking-wide text-ink-400">Crew / truck</th>
+              <th className="w-48 px-2 text-left text-xs font-medium text-crm-ink-600">Crew / truck</th>
               {TIME_SLOTS.map((s) => (
-                <th key={s.id} className={`rounded-sm border px-2 py-1.5 text-left text-[11px] font-bold ${s.card} ${s.text}`}>
-                  {s.label} <span className="font-normal">{s.window}</span>
+                <th key={s.id} className="px-2 py-1.5 text-left text-xs font-medium text-crm-ink-600">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className={`h-2 w-2 rounded-[2px] ${s.dot}`} />
+                    {s.label} <span className="font-normal text-crm-ink-400">{s.window}</span>
+                  </span>
                 </th>
               ))}
             </tr>
@@ -213,7 +224,12 @@ function DayBoard({ initialDate, onOpen }: { initialDate: string; onOpen: (d: Jo
           <tbody>
             {unassigned.length > 0 && (
               <tr>
-                <td className="rounded-sm bg-danger-bg px-2 py-2 align-top text-xs font-bold text-danger">⚠ Unassigned ({unassigned.length})</td>
+                <td className="rounded-lg bg-crm-red-bg px-2.5 py-2 align-top text-xs font-semibold text-crm-red-fg">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Icon name="alert" size={13} />
+                    Unassigned ({unassigned.length})
+                  </span>
+                </td>
                 {TIME_SLOTS.map((s) => (
                   <td key={s.id} className="align-top">
                     <div className="flex flex-col gap-1">
@@ -230,15 +246,16 @@ function DayBoard({ initialDate, onOpen }: { initialDate: string; onOpen: (d: Jo
               const kind = RESOURCE_KINDS.find((k) => k.id === r.kind);
               return (
                 <tr key={r._id}>
-                  <td className="rounded-sm bg-white px-2 py-2 align-top">
-                    <div className="flex items-center gap-1.5 font-semibold text-ink-800">
-                      <span className={`h-2 w-2 rounded-pill ${mine.length ? "bg-amber-500" : "bg-emerald-500"}`} title={mine.length ? "Booked" : "Free"} />
-                      {kind?.icon} {r.name}
+                  <td className="rounded-lg px-2.5 py-2 align-top">
+                    <div className="flex items-center gap-1.5 text-[13px] font-semibold text-crm-ink">
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${mine.length ? "bg-crm-amber" : "bg-crm-green"}`} title={mine.length ? "Booked" : "Free"} />
+                      {kind && <Icon name={kind.icon} size={14} className="shrink-0 text-crm-ink-400" />}
+                      <span className="truncate">{r.name}</span>
                     </div>
-                    <div className="text-[11px] text-ink-400">{[r.truckSize, r.crewSize && `${r.crewSize} crew`].filter(Boolean).join(" · ") || kind?.label}</div>
+                    <div className="text-xs text-crm-ink-600">{[r.truckSize, r.crewSize && `${r.crewSize} crew`].filter(Boolean).join(" · ") || kind?.label}</div>
                   </td>
                   {TIME_SLOTS.map((s) => (
-                    <td key={s.id} className="rounded-sm bg-gray-100/60 align-top">
+                    <td key={s.id} className="rounded-lg bg-crm-fill/70 p-1 align-top">
                       <div className="flex flex-col gap-1">
                         {mine.filter((j) => j.timeSlot === s.id).map((j) => (
                           <JobCard key={j._id} job={j} names={names} compact onOpen={() => onOpen(draftFromJob(j))} />
@@ -254,35 +271,38 @@ function DayBoard({ initialDate, onOpen }: { initialDate: string; onOpen: (d: Jo
       </div>
 
       {live.length > 0 && (
-        <div className="mt-5 rounded-[12px] border border-border bg-white p-4">
-          <h3 className="m-0 mb-3 font-display text-sm font-semibold">Run sheet · update status as the day goes</h3>
-          <div className="flex flex-col divide-y divide-border">
+        <Panel title="Run sheet" sub="Update status as the day goes">
+          <div className="flex flex-col divide-y divide-crm-fill">
             {live
               .sort((a, b) => TIME_SLOTS.findIndex((s) => s.id === a.timeSlot) - TIME_SLOTS.findIndex((s) => s.id === b.timeSlot))
               .map((j) => {
                 const slot = slotMeta(j.timeSlot);
                 return (
-                  <div key={j._id} className="flex flex-wrap items-center gap-3 py-2">
-                    <span className={`h-3 w-3 rounded-pill ${slot.dot}`} />
-                    <span className="w-28 text-xs text-ink-600">{j.startTime ?? slot.window}</span>
-                    <span className="min-w-40 flex-1 text-sm font-semibold text-ink-800">{j.customerName}</span>
+                  <div key={j._id} className="flex flex-wrap items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <span className={`h-2 w-2 rounded-[2px] ${slot.dot}`} />
+                    <span className="w-24 text-xs tabular-nums text-crm-ink-600">{j.startTime ?? slot.window}</span>
+                    <span className="min-w-40 flex-1 text-sm font-medium text-crm-ink">{j.customerName}</span>
                     <div className="flex gap-1">
                       {(["confirmed", "in_progress", "completed"] as const).map((s) => (
                         <Btn
                           key={s}
                           size="sm"
-                          variant={j.status === s ? "primary" : "outline"}
+                          variant={j.status === s ? "primary" : "secondary"}
                           onClick={() => void setJobStatus({ token, jobId: j._id, status: s })}
                         >
                           {jobStatusMeta(s).label}
                         </Btn>
                       ))}
+                      <Link href={`/crm/operations/jobs/${j._id}`} className={linkBtn}>
+                        <Icon name="file" size={14} />
+                        Job sheet & invoice
+                      </Link>
                     </div>
                   </div>
                 );
               })}
           </div>
-        </div>
+        </Panel>
       )}
     </>
   );
@@ -355,23 +375,18 @@ function CrewList({ today, onAssign }: { today: string; onAssign: (r: Doc<"resou
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        {[{ id: "all" as const, label: "All", icon: "" }, ...RESOURCE_KINDS].map((k) => (
-          <button
-            key={k.id}
-            type="button"
-            onClick={() => setKind(k.id)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-pill border-[1.5px] px-3.5 font-display text-xs font-semibold cursor-pointer transition-colors ${
-              kind === k.id ? "border-teal-500 bg-teal-500 text-white" : "border-border bg-white text-ink-600 hover:border-teal-200 hover:text-teal-500"
-            }`}
-          >
-            {k.icon} {k.id === "all" ? "All" : `${k.label}s`}
-            <span className="opacity-60">{k.id === "all" ? resources.length : resources.filter((r) => r.kind === k.id).length}</span>
-          </button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {[{ id: "all" as const, label: "All", icon: null }, ...RESOURCE_KINDS].map((k) => (
+          <FilterButton key={k.id} active={kind === k.id} onClick={() => setKind(k.id)}>
+            {k.icon && <Icon name={k.icon} size={14} />}
+            {k.id === "all" ? "All" : `${k.label}s`}
+            <span className="tabular-nums text-crm-ink-400">{k.id === "all" ? resources.length : resources.filter((r) => r.kind === k.id).length}</span>
+          </FilterButton>
         ))}
         {can("operations") && (
           <Btn className="ml-auto" onClick={() => setForm({ ...blankResource })}>
-            + Add trucker / sub-contractor
+            <Icon name="plus" size={14} strokeWidth={2.5} />
+            Add trucker / sub-contractor
           </Btn>
         )}
       </div>
@@ -386,60 +401,60 @@ function CrewList({ today, onAssign }: { today: string; onAssign: (r: Doc<"resou
               const mine = (upcoming ?? []).filter((j) => j.assigneeIds.includes(r._id)).sort((a, b) => a.date.localeCompare(b.date));
               const busyToday = mine.some((j) => j.date === today);
               return (
-                <div key={r._id} className={`flex min-w-0 flex-col rounded-[12px] border border-border bg-white p-4 transition-shadow hover:shadow-raised ${r.active ? "" : "opacity-60"}`}>
+                <div key={r._id} className={`flex min-w-0 flex-col rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs p-4 ${r.active ? "" : "opacity-60"}`}>
                   <div className="flex items-start gap-3">
-                    <div className="grid h-11 w-11 shrink-0 place-items-center rounded-sm bg-teal-100 text-lg">{k?.icon}</div>
+                    <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-crm-fill text-crm-ink-600">{k && <Icon name={k.icon} size={17} />}</div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-display text-[15px] font-semibold text-ink-800">{r.name}</div>
-                      <div className="text-xs text-ink-400">
+                      <div className="truncate text-sm font-semibold text-crm-ink">{r.name}</div>
+                      <div className="text-xs text-crm-ink-600">
                         {k?.label}
                         {!r.active && " · inactive"}
                       </div>
                     </div>
-                    <Chip className={busyToday ? "border-amber-200 bg-amber-50 text-amber-800" : "border-success-border bg-success-bg text-ink-800"}>
+                    <Chip className={busyToday ? "border-crm-amber-bg bg-crm-amber-bg text-crm-amber-fg" : "border-crm-green-bg bg-crm-green-bg text-crm-green-fg"}>
                       {busyToday ? "On a job today" : "Free today"}
                     </Chip>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-sm bg-gray-50 px-3 py-2 text-xs">
+                  <div className="mt-3 grid grid-cols-3 divide-x divide-crm-border rounded-lg border border-crm-border text-xs [&>div]:px-3 [&>div]:py-2">
                     <div>
-                      <div className="text-ink-400">Truck</div>
-                      <div className="font-semibold text-ink-800">{r.truckSize ?? "—"}</div>
+                      <div className="text-crm-ink-600">Truck</div>
+                      <div className="font-semibold text-crm-ink">{r.truckSize ?? "—"}</div>
                     </div>
                     <div>
-                      <div className="text-ink-400">Crew</div>
-                      <div className="font-semibold text-ink-800">{r.crewSize ?? "—"}</div>
+                      <div className="text-crm-ink-600">Crew</div>
+                      <div className="font-semibold text-crm-ink">{r.crewSize ?? "—"}</div>
                     </div>
                     <div>
-                      <div className="text-ink-400">Cost/hr</div>
-                      <div className="font-semibold text-ink-800">{r.hourlyCost ? `$${r.hourlyCost}` : "—"}</div>
+                      <div className="text-crm-ink-600">Cost/hr</div>
+                      <div className="font-semibold text-crm-ink">{r.hourlyCost ? `$${r.hourlyCost}` : "—"}</div>
                     </div>
                   </div>
                   <div className="mt-3 mb-4 text-xs">
-                    <div className="mb-1 font-display font-semibold text-ink-800">Upcoming jobs ({mine.length})</div>
+                    <div className="mb-1.5 font-medium text-crm-ink">Upcoming jobs <span className="text-crm-ink-400">({mine.length})</span></div>
                     {mine.length === 0 ? (
-                      <div className="text-ink-400">Nothing booked.</div>
+                      <div className="text-crm-ink-400">Nothing booked.</div>
                     ) : (
                       <div className="flex flex-col gap-1">
                         {mine.slice(0, 3).map((j) => (
-                          <div key={j._id} className="flex items-center gap-2 truncate text-ink-600">
-                            <span className={`h-2 w-2 shrink-0 rounded-pill ${slotMeta(j.timeSlot).dot}`} />
+                          <div key={j._id} className="flex items-center gap-2 truncate text-crm-ink-600">
+                            <span className={`h-2 w-2 shrink-0 rounded-[2px] ${slotMeta(j.timeSlot).dot}`} />
                             <span className="w-24 shrink-0">{shortDate(j.date)}</span>
-                            <span className="truncate font-semibold text-ink-800">{j.customerName}</span>
+                            <span className="truncate font-semibold text-crm-ink">{j.customerName}</span>
                           </div>
                         ))}
-                        {mine.length > 3 && <div className="text-ink-400">+{mine.length - 3} more</div>}
+                        {mine.length > 3 && <div className="text-crm-ink-400">+{mine.length - 3} more</div>}
                       </div>
                     )}
                   </div>
-                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                    <a href={telHref(r.phone)} className="text-xs font-semibold text-teal-500 no-underline hover:underline">
+                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-crm-fill pt-3">
+                    <a href={telHref(r.phone)} className="text-[13px] text-crm-accent-deep no-underline hover:underline">
                       {r.phone}
                     </a>
                     {can("operations") && (
                       <div className="ml-auto flex gap-1.5">
                         <Btn
                           size="sm"
-                          variant="outline"
+                          variant="secondary"
                           onClick={() =>
                             setForm({
                               resourceId: r._id,
@@ -459,7 +474,7 @@ function CrewList({ today, onAssign }: { today: string; onAssign: (r: Doc<"resou
                           Edit
                         </Btn>
                         {r.active && (
-                          <Btn size="sm" variant="secondary" onClick={() => onAssign(r)}>
+                          <Btn size="sm" onClick={() => onAssign(r)}>
                             Assign to lead
                           </Btn>
                         )}
@@ -478,7 +493,7 @@ function CrewList({ today, onAssign }: { today: string; onAssign: (r: Doc<"resou
         title={form?.resourceId ? "Edit crew member" : "Add trucker / sub-contractor"}
         footer={
           <>
-            <Btn variant="ghost" onClick={() => setForm(null)}>
+            <Btn variant="secondary" onClick={() => setForm(null)}>
               Cancel
             </Btn>
             <Btn onClick={submit}>Save</Btn>
@@ -519,10 +534,10 @@ function CrewList({ today, onAssign }: { today: string; onAssign: (r: Doc<"resou
             <Field label="Notes" className="sm:col-span-2">
               {(id) => <TextArea id={id} rows={2} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Insurance expiry, availability, rating…" />}
             </Field>
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
-              <input type="checkbox" className="accent-teal-500" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active (can be assigned)
+            <label className="flex items-center gap-2 text-sm text-crm-ink sm:col-span-2">
+              <input type="checkbox" className="accent-crm-accent" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} /> Active (can be assigned)
             </label>
-            {err && <div className="rounded-sm bg-danger-bg px-3 py-2 text-sm text-danger sm:col-span-2">{err}</div>}
+            {err && <Notice className="sm:col-span-2">{err}</Notice>}
           </div>
         )}
       </Modal>

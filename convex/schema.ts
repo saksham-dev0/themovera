@@ -144,6 +144,59 @@ export const estimateQuotation = v.object({
   terms: v.string(),
 });
 
+// ─────────────────────────── Billing & accounts ───────────────────────────
+
+export const invoiceStatus = v.union(
+  v.literal("draft"),
+  v.literal("issued"), // sent to the customer, balance owing
+  v.literal("paid"),
+  v.literal("void"),
+);
+
+/** What actually happened on the day — filled in from the crew's job sheet. */
+export const invoiceTimesheet = v.object({
+  startTime: v.string(), // HH:MM — crew arrived / clock on
+  finishTime: v.string(), // HH:MM — job finished / clock off
+  breakMinutes: v.number(), // unpaid breaks taken by the crew
+  callOutHours: v.number(), // depot-to-site travel billed at the hourly rate
+  minimumHours: v.number(),
+});
+
+export const invoiceLine = v.object({
+  name: v.string(),
+  qty: v.number(),
+  unitPrice: v.number(),
+});
+
+/** Out-of-pocket job costs: tolls, parking, fuel, materials bought on the day. */
+export const invoiceExpense = v.object({
+  name: v.string(),
+  amount: v.number(),
+  /** Passed on to the customer as an invoice line. */
+  recharge: v.boolean(),
+  /** Set when a sub-contractor paid it — reimbursed on their payout. */
+  paidByResourceId: v.optional(v.id("resources")),
+});
+
+export const invoicePayment = v.object({
+  date: v.string(), // YYYY-MM-DD
+  amount: v.number(),
+  method: v.string(), // Card, Bank transfer, Cash, Deposit…
+  note: v.string(),
+});
+
+export const payoutStatus = v.union(
+  v.literal("quoted"), // sub-contractor's price for an upcoming job
+  v.literal("approved"), // job done, amount final — owed
+  v.literal("paid"),
+  v.literal("void"),
+);
+
+export const payoutDeduction = v.object({
+  reason: v.string(),
+  amount: v.number(),
+});
+
 export default defineSchema({
   feedback: defineTable({
     name: v.string(),
@@ -213,13 +266,16 @@ export default defineSchema({
     estimatedValue: v.optional(v.number()),
     nextFollowUp: v.optional(v.string()), // YYYY-MM-DD
     lostReason: v.optional(v.string()),
+    /** Free-text explanation the salesperson writes when a lead is dropped. */
+    lostNote: v.optional(v.string()),
     statusChangedAt: v.optional(v.number()),
     firstContactAt: v.optional(v.number()),
     crmNotes: v.optional(v.string()),
   })
     .index("by_reference", ["reference"])
     .index("by_token", ["stepTwoToken"])
-    .index("by_crmStatus", ["crmStatus"]),
+    .index("by_crmStatus", ["crmStatus"])
+    .index("by_ownerId", ["ownerId"]),
 
   // ─────────────────────────────── CRM ───────────────────────────────
 
@@ -231,6 +287,8 @@ export default defineSchema({
     passwordHash: v.string(),
     passwordSalt: v.string(),
     active: v.boolean(),
+    /** Sales commission, % of booked value (team analytics + accounts). */
+    commissionRate: v.optional(v.number()),
     failedLogins: v.optional(v.number()),
     lockedUntil: v.optional(v.number()),
   }).index("by_email", ["email"]),
@@ -303,10 +361,86 @@ export default defineSchema({
     storage: estimateStorage,
     quotation: estimateQuotation,
     sentAt: v.optional(v.number()),
+    /** Why the customer rejected this quote (required when declined). */
+    declineReason: v.optional(v.string()),
     createdBy: v.optional(v.id("staff")),
     updatedBy: v.optional(v.id("staff")),
   })
     .index("by_leadId", ["leadId"])
+    .index("by_status", ["status"]),
+
+  /**
+   * Customer invoice for a completed job, built by operations from the job
+   * sheet (start/finish, breaks, call-out, expenses). One live invoice per job.
+   */
+  invoices: defineTable({
+    jobId: v.id("jobs"),
+    leadId: v.id("quoteRequests"),
+    number: v.number(),
+    status: invoiceStatus,
+    customerName: v.string(),
+    customerEmail: v.string(),
+    customerPhone: v.string(),
+    pickupAddress: v.string(),
+    dropoffAddress: v.string(),
+    jobDate: v.string(), // YYYY-MM-DD
+    pricingType: v.union(v.literal("hourly"), v.literal("fixed")),
+    hourlyRate: v.number(),
+    fixedPrice: v.number(),
+    crewSize: v.number(),
+    trucks: v.number(),
+    truckSize: v.string(),
+    timesheet: invoiceTimesheet,
+    calloutFee: v.number(), // flat call-out / travel fee
+    fuelLevy: v.number(),
+    lines: v.array(invoiceLine), // materials + fees, capped server-side
+    expenses: v.array(invoiceExpense), // capped server-side
+    discount: v.number(), // dollars
+    includeGst: v.boolean(),
+    payments: v.array(invoicePayment), // deposit + final payments, capped
+    dueDays: v.number(),
+    notes: v.string(),
+    issuedAt: v.optional(v.number()),
+    paidAt: v.optional(v.number()),
+    createdBy: v.optional(v.id("staff")),
+    updatedBy: v.optional(v.id("staff")),
+  })
+    .index("by_jobId", ["jobId"])
+    .index("by_leadId", ["leadId"])
+    .index("by_status", ["status"]),
+
+  /**
+   * Accounts payable. A "job" row is a sub-contractor / crew member's quote
+   * for one job that becomes an approved payout once the job is invoiced; an
+   * "adjustment" row is a manual bonus, commission, advance or deduction.
+   * Settling a payee marks all their approved rows paid.
+   */
+  payouts: defineTable({
+    type: v.union(v.literal("job"), v.literal("adjustment")),
+    resourceId: v.optional(v.id("resources")),
+    staffId: v.optional(v.id("staff")),
+    payeeName: v.string(),
+    jobId: v.optional(v.id("jobs")),
+    date: v.string(), // YYYY-MM-DD (job date or adjustment date)
+    description: v.string(),
+    category: v.string(), // Job, Bonus, Commission, Advance, Damage, …
+    rateType: v.union(v.literal("hourly"), v.literal("fixed")),
+    rate: v.number(), // $/hr, or the fixed job price
+    quotedHours: v.number(),
+    actualHours: v.optional(v.number()),
+    reimbursements: v.number(),
+    deductions: v.array(payoutDeduction), // capped server-side
+    /** Final signed amount: gross + reimbursements − deductions (negative = owed to us). */
+    net: v.number(),
+    status: payoutStatus,
+    paidAt: v.optional(v.number()),
+    paidMethod: v.optional(v.string()),
+    paidRef: v.optional(v.string()),
+    createdBy: v.optional(v.id("staff")),
+  })
+    .index("by_resourceId", ["resourceId"])
+    .index("by_staffId", ["staffId"])
+    .index("by_jobId", ["jobId"])
     .index("by_status", ["status"]),
 
   /** Named atomic counters. Currently just the sales reference sequence. */

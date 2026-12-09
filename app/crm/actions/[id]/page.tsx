@@ -8,7 +8,8 @@ import { api } from "@/convex/_generated/api";
 import type { FunctionReturnType } from "convex/server";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { useCan, useSession } from "@/components/crm/session";
-import { Btn, Chip, Loading, Modal, errorText } from "@/components/crm/ui";
+import { Icon } from "@/components/crm/icons";
+import { Btn, Chip, Field, Loading, Modal, Notice, SelectInput, TextArea, errorText } from "@/components/crm/ui";
 import {
   InventoryStep,
   LabourStep,
@@ -22,7 +23,7 @@ import {
 } from "@/components/crm/quote/steps";
 import { QuotePreview } from "@/components/crm/quote/QuotePreview";
 import { computeQuote, type EstimateData } from "@/convex/crm/quoteMath";
-import { estimateStatusMeta } from "@/lib/crm/constants";
+import { LOST_REASONS, estimateStatusMeta } from "@/lib/crm/constants";
 import { money } from "@/lib/crm/format";
 
 const STEP_COMPONENTS: ((p: StepProps) => React.ReactNode)[] = [
@@ -50,7 +51,7 @@ export default function QuoteBuilderPage() {
   const { token } = useSession();
   const estimate = useQuery(api.crm.estimates.get, { token, estimateId: id as Id<"estimates"> });
   if (estimate === undefined) return <Loading />;
-  if (estimate === null) return <div className="p-6 text-sm">Quotation not found.</div>;
+  if (estimate === null) return <div className="py-16 text-center text-sm text-crm-ink-600">Quotation not found.</div>;
   return <Builder key={estimate._id} estimate={estimate} />;
 }
 
@@ -67,6 +68,10 @@ function Builder({ estimate }: { estimate: Loaded }) {
   const duplicateQuote = useMutation(api.crm.estimates.duplicate);
   const router = useRouter();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [declineOpen, setDeclineOpen] = useState(false);
+  const [declineReason, setDeclineReason] = useState("");
+  const [declineDrop, setDeclineDrop] = useState(true);
+  const [declineCategory, setDeclineCategory] = useState(LOST_REASONS[0]);
 
   const [data, setData] = useState<EstimateData>(() => pick(estimate));
   const [step, setStep] = useState(0);
@@ -167,68 +172,83 @@ function Builder({ estimate }: { estimate: Loaded }) {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link href="/crm/actions" className="text-xs font-semibold text-teal-500">
-            ← All quotations
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Link href="/crm/actions" className="inline-flex w-fit items-center gap-1 text-[13px] text-crm-ink-600 no-underline hover:text-crm-ink">
+            <Icon name="arrowLeft" size={14} />
+            All quotes
           </Link>
-          <h1 className="m-0 mt-1 flex flex-wrap items-center gap-2 font-display text-2xl font-bold text-ink-800">
-            Q-{estimate.number} · {data.moveInfo.customerName}
+          <h1 className="m-0 flex flex-wrap items-center gap-2.5 text-[22px] font-semibold leading-tight tracking-[-0.01em] text-crm-ink">
+            <span className="tabular-nums">Q-{estimate.number}</span>
+            <span className="font-normal text-crm-ink-400">·</span>
+            {data.moveInfo.customerName}
             <Chip className={status.chip}>{status.label}</Chip>
           </h1>
           {estimate.lead && (
-            <Link href={`/crm/sales?lead=${estimate.lead._id}`} className="text-xs text-ink-400 hover:text-teal-500">
-              Lead {estimate.lead.reference ? `#${estimate.lead.reference}` : ""} → open in Sales
+            <Link href={`/crm/sales?lead=${estimate.lead._id}`} className="w-fit text-[13px] text-crm-ink-600 no-underline hover:text-crm-accent-deep">
+              Lead {estimate.lead.reference ? `#${estimate.lead.reference}` : ""} · open in Sales →
             </Link>
           )}
         </div>
-        <div className="text-xs text-ink-400">
+        <div className="flex items-center gap-1.5 text-xs text-crm-ink-600" aria-live="polite">
           {saving === "saving" && "Saving…"}
-          {saving === "saved" && "All changes saved ✓"}
-          {saving === "error" && <span className="text-danger">Not saved — retrying on next change</span>}
+          {saving === "saved" && (
+            <>
+              <Icon name="check" size={13} className="text-crm-green" />
+              All changes saved
+            </>
+          )}
+          {saving === "error" && <span className="text-crm-red-fg">Not saved — retrying on next change</span>}
         </div>
-      </div>
+      </header>
 
       {/* Stepper */}
-      <ol className="m-0 mb-5 grid list-none grid-cols-3 gap-1.5 p-0 sm:grid-cols-6">
+      <ol className="m-0 grid list-none grid-cols-3 overflow-hidden rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs p-0 sm:grid-cols-6">
         {STEPS.map((s, i) => {
           const done = i < step || i <= estimate.step;
           return (
-            <li key={s.id}>
+            <li key={s.id} className="border-crm-fill [&:not(:first-child)]:border-l">
               <button
                 type="button"
                 onClick={() => go(i)}
-                className={`flex w-full items-center gap-2.5 rounded-[12px] border-[1.5px] bg-white px-2.5 py-2 text-left font-display text-sm font-semibold transition-shadow cursor-pointer ${
-                  i === step ? "border-teal-500 text-ink-800 shadow-raised" : done ? "border-border text-ink-800 hover:shadow-raised" : "border-border text-ink-400 hover:shadow-raised"
+                aria-current={i === step ? "step" : undefined}
+                className={`relative flex w-full items-center gap-2.5 px-3 py-3 text-left text-[13px] font-medium transition-colors cursor-pointer ${
+                  i === step ? "bg-crm-hover text-crm-ink" : done ? "text-crm-ink hover:bg-crm-hover" : "text-crm-ink-600 hover:bg-crm-hover"
                 }`}
               >
                 <span
-                  className={`grid h-7 w-7 shrink-0 place-items-center rounded-sm text-xs font-bold ${
-                    i === step ? "bg-clay-500 text-white shadow-[0_4px_10px_rgba(138,106,52,0.35)]" : done ? "bg-teal-100 text-teal-500" : "bg-gray-100 text-ink-400"
+                  className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
+                    i === step ? "bg-crm-accent text-crm-on-accent" : done ? "bg-crm-accent-tint text-crm-accent-deep" : "border border-crm-border text-crm-ink-400"
                   }`}
                 >
-                  {done && i !== step ? "✓" : i + 1}
+                  {done && i !== step ? <Icon name="check" size={12} strokeWidth={3} /> : i + 1}
                 </span>
                 <span className="truncate">{s.label}</span>
+                {i === step && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-crm-accent" aria-hidden />}
               </button>
             </li>
           );
         })}
       </ol>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="min-w-0 rounded-[12px] border border-border bg-white p-5">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs p-5">
           <fieldset disabled={!editable} className="m-0 min-w-0 border-0 p-0">
             <StepView data={data} change={change} readOnly={!editable} />
           </fieldset>
-          <div className="mt-6 flex justify-between border-t border-border pt-4">
-            <Btn variant="outline" disabled={step === 0} onClick={() => go(step - 1)}>
-              ← Back
+          <div className="mt-6 flex justify-between border-t border-crm-fill pt-4">
+            <Btn variant="secondary" disabled={step === 0} onClick={() => go(step - 1)}>
+              <Icon name="arrowLeft" size={14} />
+              Back
             </Btn>
             {step < STEPS.length - 1 ? (
-              <Btn onClick={() => go(step + 1)}>Next: {STEPS[step + 1].label} →</Btn>
+              <Btn onClick={() => go(step + 1)}>
+                Next: {STEPS[step + 1].label}
+                <Icon name="arrowRight" size={14} />
+              </Btn>
             ) : (
-              <Btn variant="secondary" onClick={() => setPreview(true)}>
+              <Btn onClick={() => setPreview(true)}>
+                <Icon name="eye" size={14} />
                 Preview quote
               </Btn>
             )}
@@ -237,15 +257,15 @@ function Builder({ estimate }: { estimate: Loaded }) {
 
         {/* Live totals */}
         <aside className="flex flex-col gap-3 xl:sticky xl:top-6 xl:self-start">
-          <div className="rounded-[12px] bg-ink-900 p-5 text-white">
-            <div className="font-display text-[11px] font-semibold uppercase tracking-[1.5px] text-white/50">Quote total</div>
-            <div className="mt-1 font-display text-3xl font-bold tabular-nums">{money(t.total)}</div>
+          <div className="rounded-xl bg-crm-hero bg-linear-to-br from-white/15 via-transparent to-black/10 px-5 py-[18px] text-white shadow-crm-sm">
+            <div className="text-[13px] text-crm-hero-muted">Quote total</div>
+            <div className="mt-1 text-[30px] font-bold leading-tight tracking-[-0.02em] tabular-nums">{money(t.total)}</div>
             {t.low !== t.high && (
-              <div className="text-xs text-white/60">
-                range {money(t.low)} – {money(t.high)}
+              <div className="mt-0.5 text-xs text-crm-hero-muted">
+                Range {money(t.low)} – {money(t.high)}
               </div>
             )}
-            <dl className="m-0 mt-4 flex flex-col gap-1.5 text-xs">
+            <dl className="m-0 mt-4 flex flex-col gap-1.5 border-t border-white/15 pt-3 text-xs">
               <Row k="Inventory" v={`${t.itemCount} items · ${t.volume} m³`} />
               <Row k="Crew / trucks" v={`${data.labour.crewSize} × ${data.labour.trucks} ${data.labour.truckSize}`} />
               {data.quotation.pricingType === "hourly" ? (
@@ -266,13 +286,17 @@ function Builder({ estimate }: { estimate: Loaded }) {
             </dl>
           </div>
 
-          <div className="flex flex-col gap-2 rounded-[12px] border border-border bg-white p-4">
-            <Btn variant="outline" onClick={() => setPreview(true)}>
-              👁 Preview
-            </Btn>
-            <Btn variant="outline" onClick={print}>
-              🖨 Print / save PDF
-            </Btn>
+          <div className="flex flex-col gap-2 rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs p-4">
+            <div className="grid grid-cols-2 gap-2">
+              <Btn variant="secondary" onClick={() => setPreview(true)}>
+                <Icon name="eye" size={14} />
+                Preview
+              </Btn>
+              <Btn variant="secondary" onClick={print}>
+                <Icon name="printer" size={14} />
+                Print / PDF
+              </Btn>
+            </div>
             {editable && (
               <>
                 <Btn
@@ -286,12 +310,13 @@ function Builder({ estimate }: { estimate: Loaded }) {
                   }
                   title={data.moveInfo.email ? undefined : "Add the customer's email in Move info"}
                 >
-                  ✉ Email quote to customer
+                  <Icon name="send" size={14} />
+                  Email quote to customer
                 </Btn>
                 <div className="grid grid-cols-2 gap-2">
                   <Btn
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     disabled={busy}
                     onClick={() => act(() => setStatus({ token, estimateId: estimate._id, status: "sent" }), "Marked as sent")}
                   >
@@ -301,13 +326,17 @@ function Builder({ estimate }: { estimate: Loaded }) {
                     size="sm"
                     variant="danger"
                     disabled={busy}
-                    onClick={() => act(() => setStatus({ token, estimateId: estimate._id, status: "declined" }), "Marked declined")}
+                    onClick={() => {
+                      setDeclineReason("");
+                      setDeclineOpen(true);
+                    }}
                   >
                     Declined
                   </Btn>
                 </div>
                 <Btn
                   variant="secondary"
+                  className="!border-crm-green/40 !text-crm-green-fg hover:!bg-crm-green-bg"
                   disabled={busy || estimate.status === "accepted"}
                   onClick={() =>
                     act(
@@ -316,12 +345,13 @@ function Builder({ estimate }: { estimate: Loaded }) {
                     )
                   }
                 >
-                  ✓ Customer accepted → book job
+                  <Icon name="check" size={14} />
+                  Customer accepted · book job
                 </Btn>
               </>
             )}
             {editable && (
-              <div className="grid grid-cols-2 gap-2 border-t border-border pt-3">
+              <div className="grid grid-cols-2 gap-2 border-t border-crm-fill pt-3">
                 <Btn
                   size="sm"
                   variant="ghost"
@@ -347,8 +377,14 @@ function Builder({ estimate }: { estimate: Loaded }) {
                 </Btn>
               </div>
             )}
-            {notice && <div className="rounded-sm bg-success-bg px-3 py-2 text-xs text-ink-800">{notice}</div>}
-            {err && <div className="rounded-sm bg-danger-bg px-3 py-2 text-xs text-danger">{err}</div>}
+            {estimate.status === "declined" && estimate.declineReason && (
+              <div className="rounded-lg border border-crm-red/20 bg-crm-red-bg px-3 py-2 text-[13px] text-crm-red-fg">
+                <div className="font-semibold">Declined by customer</div>
+                <p className="m-0 mt-0.5 whitespace-pre-wrap">{estimate.declineReason}</p>
+              </div>
+            )}
+            {notice && <Notice tone="success">{notice}</Notice>}
+            {err && <Notice>{err}</Notice>}
           </div>
         </aside>
       </div>
@@ -359,7 +395,7 @@ function Builder({ estimate }: { estimate: Loaded }) {
         title={`Delete Q-${estimate.number}?`}
         footer={
           <>
-            <Btn variant="ghost" onClick={() => setConfirmDelete(false)}>
+            <Btn variant="secondary" onClick={() => setConfirmDelete(false)}>
               Cancel
             </Btn>
             <Btn
@@ -380,12 +416,79 @@ function Builder({ estimate }: { estimate: Loaded }) {
           </>
         }
       >
-        <p className="m-0 text-sm text-ink-600">
+        <p className="m-0 text-sm text-crm-ink-600">
           This permanently removes this {estimate.status} quotation. The lead and its history stay. This can&apos;t be undone.
         </p>
       </Modal>
 
-      <Modal open={preview} onClose={() => setPreview(false)} title="Customer quotation" wide footer={<Btn onClick={print}>🖨 Print / save PDF</Btn>}>
+      <Modal
+        open={declineOpen}
+        onClose={() => setDeclineOpen(false)}
+        title={`Q-${estimate.number} declined`}
+        footer={
+          <>
+            <Btn variant="secondary" onClick={() => setDeclineOpen(false)}>
+              Cancel
+            </Btn>
+            <Btn
+              variant="danger"
+              disabled={busy || declineReason.trim().length < 5}
+              onClick={() =>
+                act(async () => {
+                  await setStatus({
+                    token,
+                    estimateId: estimate._id,
+                    status: "declined",
+                    declineReason,
+                    markLeadLost: declineDrop,
+                    lostReason: declineCategory,
+                  });
+                  setDeclineOpen(false);
+                }, declineDrop ? "Quote declined — lead moved to Closed – Lost." : "Quote marked declined.")
+              }
+            >
+              Mark declined
+            </Btn>
+          </>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <Field label="Why did the customer reject the quote? (required)" hint="Saved on the quote and the lead timeline.">
+            {(id) => (
+              <TextArea
+                id={id}
+                rows={4}
+                value={declineReason}
+                onChange={(e) => setDeclineReason(e.target.value)}
+                placeholder="E.g. Price too high — got $1,100 elsewhere; wants a fixed price…"
+              />
+            )}
+          </Field>
+          <label className="flex items-center gap-2 text-sm text-crm-ink">
+            <input type="checkbox" className="accent-crm-accent" checked={declineDrop} onChange={(e) => setDeclineDrop(e.target.checked)} />
+            The customer has dropped — close the lead as lost
+          </label>
+          {declineDrop && (
+            <Field label="Lost reason">
+              {(id) => (
+                <SelectInput id={id} value={declineCategory} onChange={(e) => setDeclineCategory(e.target.value)}>
+                  {LOST_REASONS.map((r) => (
+                    <option key={r}>{r}</option>
+                  ))}
+                </SelectInput>
+              )}
+            </Field>
+          )}
+          {err && <Notice>{err}</Notice>}
+        </div>
+      </Modal>
+
+      <Modal open={preview} onClose={() => setPreview(false)} title="Customer quotation" wide footer={
+          <Btn onClick={print}>
+            <Icon name="printer" size={14} />
+            Print / save PDF
+          </Btn>
+        }>
         <QuotePreview data={data} number={estimate.number} createdAt={estimate._creationTime} />
       </Modal>
     </>
@@ -395,7 +498,7 @@ function Builder({ estimate }: { estimate: Loaded }) {
 function Row({ k, v }: { k: string; v: string }) {
   return (
     <div className="flex justify-between gap-2">
-      <dt className="text-white/60">{k}</dt>
+      <dt className="text-crm-hero-muted">{k}</dt>
       <dd className="m-0 text-right tabular-nums">{v}</dd>
     </div>
   );

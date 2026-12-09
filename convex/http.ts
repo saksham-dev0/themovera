@@ -1,6 +1,7 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
 import { internal } from "./_generated/api";
+import { normalizeAuPhone, PHONE_ERROR } from "../lib/phone";
 
 /**
  * Landing-page quote submissions arrive over plain HTTP rather than the Convex
@@ -107,6 +108,10 @@ http.route({
         headers,
       });
     }
+    const normalizedPhone = normalizeAuPhone(phone);
+    if (!normalizedPhone) {
+      return new Response(JSON.stringify({ error: PHONE_ERROR }), { status: 400, headers });
+    }
     if (!email.includes("@") || !/^\d{4}-\d{2}-\d{2}$/.test(moveDate)) {
       return new Response(JSON.stringify({ error: "Invalid email or date" }), {
         status: 400,
@@ -118,7 +123,7 @@ http.route({
 
     const result = await ctx.runMutation(internal.quotes.recordLandingQuote, {
       name,
-      phone,
+      phone: normalizedPhone,
       email,
       moveDate,
       movingFrom,

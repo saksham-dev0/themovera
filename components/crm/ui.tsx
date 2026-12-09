@@ -10,17 +10,23 @@ import {
   useId,
   useState,
 } from "react";
+import { Icon, type IconName } from "./icons";
 
-/** Compact controls for the CRM (denser than the marketing-site inputs). */
+/**
+ * CRM controls in the Panelo style (paneloui.com): shadcn-like 36px controls
+ * (32px small) with 8px radius and a hairline + xs shadow, 12px-radius cards
+ * on a tinted ground, segmented tabs, pill filters, one accent for the primary
+ * action. Every colour is a `crm-*` token, so modes and presets all work.
+ */
 
 type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
-/** Design system: clay = primary action, teal = secondary/navigation, outline = teal 2px. */
 const btnVariants: Record<BtnVariant, string> = {
-  primary: "bg-clay-500 text-white hover:bg-clay-600 border-clay-500 hover:border-clay-600",
-  secondary: "bg-teal-500 text-white hover:bg-teal-600 border-teal-500 hover:border-teal-600",
-  outline: "bg-white text-teal-500 border-teal-500 hover:bg-teal-50",
-  ghost: "bg-transparent text-teal-500 border-transparent hover:bg-teal-50",
-  danger: "bg-white text-danger border-danger-border hover:bg-danger-bg",
+  primary:
+    "bg-crm-accent text-crm-on-accent border-transparent hover:bg-crm-accent-hover shadow-crm-xs bg-linear-to-b from-white/[0.08] to-transparent",
+  secondary: "bg-crm-surface text-crm-ink border-crm-border hover:bg-crm-fill shadow-crm-xs",
+  outline: "bg-transparent text-crm-ink border-crm-border hover:bg-crm-fill",
+  ghost: "bg-transparent text-crm-ink-600 border-transparent hover:bg-crm-fill hover:text-crm-ink",
+  danger: "bg-crm-surface text-crm-red-fg border-crm-border shadow-crm-xs hover:border-crm-red/40 hover:bg-crm-red-bg",
 };
 
 export function Btn({
@@ -32,24 +38,38 @@ export function Btn({
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-sm border-[1.5px] font-display font-semibold leading-none transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
-        size === "sm" ? "h-8 text-xs px-3" : "h-10 text-sm px-4"
+      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium leading-none transition-[background-color,border-color,box-shadow] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-crm-accent/30 [&_svg]:shrink-0 ${
+        size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-3.5 text-sm"
       } ${btnVariants[variant]} ${className}`}
       {...props}
     />
   );
 }
 
-/** Pill field on gray-100 with a 4px teal focus ring (design system "text field"). */
+/** Shared link-button look (for <a>/<Link> that behave like a secondary button). */
+export const linkBtn =
+  "inline-flex h-8 items-center gap-1.5 rounded-lg border border-crm-border bg-crm-surface px-3 text-[13px] font-medium text-crm-ink no-underline shadow-crm-xs transition-colors hover:bg-crm-fill";
+
 const field =
-  "w-full min-w-0 h-10 rounded-pill border-[1.5px] border-border bg-gray-100 px-4 font-sans text-sm text-ink-800 outline-none transition-shadow placeholder:text-ink-400 focus:border-teal-500 focus:bg-white focus:shadow-[0_0_0_4px_rgba(44,95,138,0.15)] disabled:opacity-60";
+  "w-full min-w-0 h-9 rounded-lg border border-crm-border bg-crm-surface px-3 font-sans text-sm text-crm-ink shadow-crm-xs outline-none transition-[border-color,box-shadow] placeholder:text-crm-ink-400 focus:border-crm-accent focus:ring-[3px] focus:ring-crm-accent/20 disabled:opacity-60 disabled:bg-crm-fill";
 
 export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`${field} ${className}`} {...props} />;
 }
 
+/** Search field with a leading icon (mockup header search). */
+export function SearchInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <label className={`relative flex min-w-0 items-center ${className}`}>
+      <Icon name="search" size={15} className="pointer-events-none absolute left-3 text-crm-ink-400" />
+      <span className="sr-only">{props["aria-label"] ?? props.placeholder ?? "Search"}</span>
+      <input type="search" className={`${field} pl-9`} {...props} />
+    </label>
+  );
+}
+
 export function TextArea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={`${field} h-auto rounded-md py-2.5 resize-y ${className}`} {...props} />;
+  return <textarea className={`${field} h-auto py-2 resize-y ${className}`} {...props} />;
 }
 
 /**
@@ -66,10 +86,10 @@ export function SelectInput({
   return (
     <div className={`relative min-w-0 ${/(^|\s)!?w-/.test(className) ? "" : "w-full"} ${className}`}>
       <select
-        className={`${field} appearance-none cursor-pointer truncate ${sm ? "!h-8 !pl-3 !pr-8 !text-xs font-semibold" : "pr-10"} ${fieldClassName}`}
+        className={`${field} appearance-none cursor-pointer truncate ${sm ? "!h-8 !pl-2.5 !pr-7 !text-[13px] font-medium" : "pr-9"} ${fieldClassName}`}
         {...props}
       />
-      <Chevron className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-current opacity-60 ${sm ? "right-3" : "right-4"}`} />
+      <Chevron className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-current opacity-60 ${sm ? "right-2.5" : "right-3"}`} />
     </div>
   );
 }
@@ -83,7 +103,7 @@ export function Chevron({ className = "", dir = "down" }: { className?: string; 
   );
 }
 
-/** Underline tabs (design system "tabs · underline style"). */
+/** Underline tabs: ink label + 2px accent rule on the active tab. */
 export function Tabs<T extends string>({
   value,
   onChange,
@@ -94,7 +114,7 @@ export function Tabs<T extends string>({
   items: { id: T; label: ReactNode; badge?: number }[];
 }) {
   return (
-    <div className="flex gap-6 overflow-x-auto border-b-[1.5px] border-border mb-5" role="tablist">
+    <div className="inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg bg-crm-fill p-[3px]" role="tablist">
       {items.map((t) => {
         const on = t.id === value;
         return (
@@ -104,13 +124,13 @@ export function Tabs<T extends string>({
             role="tab"
             aria-selected={on}
             onClick={() => onChange(t.id)}
-            className={`flex shrink-0 items-center gap-2 bg-transparent px-0.5 pt-2 pb-3 font-display text-sm font-semibold cursor-pointer transition-colors ${
-              on ? "text-teal-500 shadow-[inset_0_-3px_0_var(--color-teal-500)]" : "text-ink-600 hover:text-ink-800"
+            className={`flex h-[30px] shrink-0 items-center gap-2 rounded-md px-3 text-[13px] font-medium cursor-pointer transition-colors ${
+              on ? "bg-crm-surface text-crm-ink shadow-crm-sm" : "bg-transparent text-crm-ink-600 hover:text-crm-ink"
             }`}
           >
             {t.label}
             {t.badge ? (
-              <span className={`rounded-pill px-1.5 py-0.5 text-[10px] leading-none ${on ? "bg-teal-500 text-white" : "bg-gray-100 text-ink-600"}`}>
+              <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums ${on ? "bg-crm-accent-tint text-crm-accent-deep" : "bg-crm-fill-2 text-crm-ink-600"}`}>
                 {t.badge}
               </span>
             ) : null}
@@ -121,7 +141,7 @@ export function Tabs<T extends string>({
   );
 }
 
-/** Pill segmented toggle (design system "segmented toggle"). */
+/** Segmented control (mockup date-range switcher). */
 export function Segmented<T extends string>({
   value,
   onChange,
@@ -132,16 +152,17 @@ export function Segmented<T extends string>({
   items: { id: T; label: ReactNode }[];
 }) {
   return (
-    <div className="inline-flex rounded-pill bg-teal-50 p-1">
+    <div role="group" className="inline-flex gap-0.5 rounded-lg bg-crm-fill p-[3px]">
       {items.map((t) => {
         const on = t.id === value;
         return (
           <button
             key={t.id}
             type="button"
+            aria-pressed={on}
             onClick={() => onChange(t.id)}
-            className={`rounded-pill px-4 py-1.5 font-display text-xs font-semibold cursor-pointer transition-colors ${
-              on ? "bg-white text-teal-500 shadow-[0_2px_8px_rgba(24,44,38,0.12)]" : "bg-transparent text-ink-600 hover:text-ink-800"
+            className={`h-[30px] rounded-md px-3 text-[13px] font-medium cursor-pointer transition-colors ${
+              on ? "bg-crm-surface text-crm-ink shadow-crm-sm" : "bg-transparent text-crm-ink-600 hover:text-crm-ink"
             }`}
           >
             {t.label}
@@ -149,6 +170,24 @@ export function Segmented<T extends string>({
         );
       })}
     </div>
+  );
+}
+
+/** Pill toggle used for quick filters (Panelo filter pill; pressed = accent tint). */
+export function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium cursor-pointer shadow-crm-xs transition-colors ${
+        active
+          ? "border-crm-accent/30 bg-crm-accent-tint text-crm-accent-deep"
+          : "border-crm-border bg-crm-surface text-crm-ink-600 hover:bg-crm-fill hover:text-crm-ink"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
@@ -184,8 +223,10 @@ export function NumberInput({
     if (Number(draft) !== value) setDraft(String(value));
   }
   return (
-    <div className={`flex h-10 items-stretch rounded-pill border-[1.5px] border-border bg-gray-100 transition-shadow focus-within:border-teal-500 focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(44,95,138,0.15)] ${className}`}>
-      {prefix && <span className="grid place-items-center pl-4 text-sm text-ink-400">{prefix}</span>}
+    <div
+      className={`flex h-9 items-stretch rounded-lg border border-crm-border bg-crm-surface shadow-crm-xs transition-[border-color,box-shadow] focus-within:border-crm-accent focus-within:ring-[3px] focus-within:ring-crm-accent/20 ${className}`}
+    >
+      {prefix && <span className="grid place-items-center pl-3 text-sm text-crm-ink-400">{prefix}</span>}
       <input
         type="number"
         inputMode="decimal"
@@ -201,10 +242,10 @@ export function NumberInput({
         onBlur={() => {
           if (draft === "" || !Number.isFinite(Number(draft))) setDraft(String(value));
         }}
-        className="w-full min-w-0 bg-transparent px-3 first:pl-4 text-sm text-ink-800 outline-none tabular-nums"
+        className="w-full min-w-0 bg-transparent px-2.5 first:pl-3 text-sm text-crm-ink outline-none tabular-nums"
         {...rest}
       />
-      {suffix && <span className="grid place-items-center pr-4 text-xs text-ink-400 whitespace-nowrap">{suffix}</span>}
+      {suffix && <span className="grid place-items-center pr-3 text-xs text-crm-ink-400 whitespace-nowrap">{suffix}</span>}
     </div>
   );
 }
@@ -222,67 +263,110 @@ export function Field({
 }) {
   const id = useId();
   return (
-    <div className={`flex flex-col gap-1.5 min-w-0 ${className}`}>
-      <label htmlFor={id} className="font-display text-xs font-semibold text-ink-800">
+    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
+      <label htmlFor={id} className="text-sm font-medium leading-none text-crm-ink">
         {label}
       </label>
       {children(id)}
-      {hint && <div className="pl-1 text-[11px] text-ink-400">{hint}</div>}
+      {hint && <div className="text-xs text-crm-ink-400">{hint}</div>}
     </div>
   );
 }
 
+/** Status pill. Callers pass bg/text (and a matching border) colours. */
 export function Chip({ className = "", children }: { className?: string; children: ReactNode }) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 font-display text-[11px] font-semibold whitespace-nowrap ${className}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${className}`}>
       {children}
     </span>
   );
 }
 
+/** Neutral meta pill (dates, sizes, counts). */
+export const metaChip = "border-crm-border bg-crm-fill text-crm-ink-600";
+
 export function Panel({
   title,
+  sub,
   actions,
   children,
   className = "",
   pad = true,
 }: {
   title?: ReactNode;
+  sub?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
   className?: string;
   pad?: boolean;
 }) {
   return (
-    <section className={`rounded-[12px] border border-border bg-white min-w-0 ${className}`}>
+    <section className={`min-w-0 rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs ${className}`}>
       {(title || actions) && (
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-          <h2 className="m-0 font-display text-[15px] font-semibold text-ink-800">{title}</h2>
-          {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        <header className={`flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-1 px-5 pt-3.5 ${pad ? "pb-0" : "pb-3 border-b border-crm-border"}`}>
+          {title && <h2 className="m-0 text-sm font-semibold tracking-[-0.01em] text-crm-ink">{title}</h2>}
+          {sub && <span className="text-[13px] text-crm-ink-400">{sub}</span>}
+          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
         </header>
       )}
-      <div className={pad ? "p-5" : ""}>{children}</div>
+      <div className={pad ? "px-5 pb-5 pt-3.5" : ""}>{children}</div>
     </section>
   );
 }
+
+/** Small "Label →" link used in panel headers. */
+export const panelLink =
+  "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] font-medium text-crm-ink-600 no-underline transition-colors hover:bg-crm-fill hover:text-crm-ink";
 
 export function Stat({
   label,
   value,
   sub,
   tone = "default",
+  icon,
 }: {
   label: string;
   value: ReactNode;
   sub?: ReactNode;
   tone?: "default" | "warn" | "good";
+  icon?: IconName;
 }) {
-  const toneCls = tone === "warn" ? "text-danger" : tone === "good" ? "text-teal-500" : "text-ink-800";
+  const subCls = tone === "warn" ? "text-crm-red-fg" : tone === "good" ? "text-crm-green-fg" : "text-crm-ink-400";
   return (
-    <div className="rounded-[12px] border border-border bg-white p-5 min-w-0 transition-shadow hover:shadow-raised">
-      <div className="font-display text-[11px] font-semibold uppercase tracking-[1.5px] text-ink-400">{label}</div>
-      <div className={`mt-1 font-display text-2xl font-bold tabular-nums ${toneCls}`}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-ink-400">{sub}</div>}
+    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-crm-border bg-crm-surface p-4 shadow-crm-xs">
+      <span className="flex items-center gap-2 text-[13px] text-crm-ink-600">
+        {icon && <Icon name={icon} size={15} strokeWidth={1.8} className="text-crm-ink-400" />}
+        <span className="truncate">{label}</span>
+      </span>
+      <span className="text-2xl font-semibold leading-none tracking-tight tabular-nums text-crm-ink">{value}</span>
+      {sub && <span className={`text-xs ${subCls}`}>{sub}</span>}
+    </div>
+  );
+}
+
+/** The one highlighted (dark accent) card per page. */
+export function HeroStat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-xl bg-crm-hero bg-linear-to-br from-white/15 via-transparent to-black/10 px-5 py-[18px] text-white shadow-crm-sm">
+      <span className="text-[13px] text-crm-hero-muted">{label}</span>
+      <span className="text-[32px] font-semibold leading-none tracking-tight tabular-nums">{value}</span>
+      {sub && <span className="text-xs text-crm-hero-muted">{sub}</span>}
+    </div>
+  );
+}
+
+/** Large stat card that sits beside a HeroStat. */
+export function BigStat({ label, value, sub, tone = "default" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "default" | "warn" }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-crm-border bg-crm-surface px-5 py-[18px] shadow-crm-xs">
+      <span className="text-[13px] text-crm-ink-600">{label}</span>
+      <span className="text-[32px] font-semibold leading-none tracking-tight tabular-nums text-crm-ink">{value}</span>
+      {sub && (
+        <span className={`flex items-center gap-1.5 text-xs ${tone === "warn" ? "text-crm-amber-fg" : "text-crm-ink-600"}`}>
+          {tone === "warn" && <span className="h-1.5 w-1.5 rounded-full bg-crm-amber" aria-hidden />}
+          {sub}
+        </span>
+      )}
     </div>
   );
 }
@@ -310,19 +394,19 @@ export function Modal({
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink-800/40 p-4 sm:p-10" onMouseDown={onClose}>
+    <div className="animate-crm-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-10" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        className={`w-full ${wide ? "max-w-3xl" : "max-w-lg"} overflow-hidden rounded-md bg-white shadow-floating`}
+        className={`animate-crm-pop w-full ${wide ? "max-w-3xl" : "max-w-lg"} overflow-hidden rounded-xl border border-crm-border bg-crm-surface shadow-crm-dialog`}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-1">
-          <h3 className="m-0 font-display text-lg font-bold text-ink-800">{title}</h3>
+        <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+          <h3 className="m-0 text-base font-semibold tracking-[-0.01em] text-crm-ink">{title}</h3>
           <CloseBtn onClick={onClose} />
         </div>
-        <div className="px-6 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-border bg-gray-50 px-6 py-4">{footer}</div>}
+        <div className="px-5 py-4">{children}</div>
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-crm-border px-5 py-3.5">{footer}</div>}
       </div>
     </div>
   );
@@ -334,9 +418,9 @@ export function CloseBtn({ onClick }: { onClick: () => void }) {
       type="button"
       onClick={onClick}
       aria-label="Close"
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-pill bg-gray-50 text-[15px] text-ink-600 hover:bg-gray-100 cursor-pointer"
+      className="-mr-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-crm-ink-400 transition-colors hover:bg-crm-fill hover:text-crm-ink cursor-pointer"
     >
-      ✕
+      <Icon name="x" size={16} />
     </button>
   );
 }
@@ -350,9 +434,9 @@ export function Drawer({ open, onClose, children }: { open: boolean; onClose: ()
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-40 flex justify-end bg-ink-900/30" onMouseDown={onClose}>
+    <div className="animate-crm-fade fixed inset-0 z-40 flex justify-end bg-black/40" onMouseDown={onClose}>
       <aside
-        className="h-full w-full max-w-2xl overflow-y-auto bg-gray-50 shadow-floating"
+        className="animate-crm-slide h-full w-full max-w-2xl overflow-y-auto border-l border-crm-border bg-crm-ground shadow-crm-dialog sm:my-2 sm:mr-2 sm:h-[calc(100%-1rem)] sm:rounded-xl sm:border"
         onMouseDown={(e) => e.stopPropagation()}
       >
         {children}
@@ -361,12 +445,64 @@ export function Drawer({ open, onClose, children }: { open: boolean; onClose: ()
   );
 }
 
+/** Inline alert (errors / notices). */
+export function Notice({ tone = "error", className = "", children }: { tone?: "error" | "success" | "info" | "warn"; className?: string; children: ReactNode }) {
+  const cls =
+    tone === "error"
+      ? "border-crm-red/20 bg-crm-red-bg text-crm-red-fg"
+      : tone === "success"
+        ? "border-crm-green/25 bg-crm-green-bg text-crm-green-fg"
+        : tone === "warn"
+          ? "border-crm-amber/30 bg-crm-amber-bg text-crm-amber-fg"
+          : "border-crm-accent/20 bg-crm-accent-tint text-crm-accent-deep";
+  const icon = tone === "success" ? "check" : tone === "info" ? "eye" : "alert";
+  return (
+    <div role={tone === "error" ? "alert" : "status"} className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-[13px] font-medium ${cls} ${className}`}>
+      <Icon name={icon} size={15} className="mt-px shrink-0" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
-  return <div className="rounded-[12px] border-[1.5px] border-dashed border-border bg-white px-4 py-10 text-center text-sm text-ink-400">{children}</div>;
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-crm-line bg-crm-surface/60 px-4 py-12 text-center text-sm text-crm-ink-600">
+      <span className="grid h-10 w-10 place-items-center rounded-lg border border-crm-border bg-crm-surface text-crm-ink-400 shadow-crm-xs">
+        <Icon name="search" size={18} />
+      </span>
+      <div className="max-w-sm">{children}</div>
+    </div>
+  );
 }
 
 export function Loading() {
-  return <div className="py-16 text-center text-sm text-ink-400">Loading…</div>;
+  return (
+    <div className="flex items-center justify-center gap-2 py-16 text-sm text-crm-ink-400" role="status">
+      <Spinner />
+      Loading…
+    </div>
+  );
+}
+
+export function Spinner({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="animate-spin" aria-hidden>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.5" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** Initials for avatars. */
+export function initials(name: string) {
+  return (
+    name
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w) => w[0]!.toUpperCase())
+      .join("") || "?"
+  );
 }
 
 /** Shows Convex errors in plain words. */

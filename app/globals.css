@@ -57,6 +57,227 @@
   --shadow-floating: 0 10px 30px rgba(24, 44, 38, 0.16);
 }
 
+/*
+ * CRM · Panelo look (paneloui.com, MIT): Inter, neutral greys, indigo accent,
+ * inset-sidebar layout, light/dark/system modes and accent presets.
+ * Used only by app/crm and components/crm; the marketing site keeps the
+ * Movera brand tokens above.
+ *
+ * Tokens are semantic and flip under `.crm-dark`; presets re-tint the accent
+ * family via `data-preset` on #crm-root (see lib/crm/prefs.ts):
+ *   sidebar  app chrome behind the inset   ground   page background (inset)
+ *   surface  cards, inputs, dialogs        border   hairline   line  stronger border
+ *   fill     subtle fill, dividers         fill-2   hover fill hover row hover
+ *   ink      primary text                  ink-600 / ink-400  secondary / tertiary text
+ *   accent   primary action fill           on-accent  text on accent
+ *   accent-deep  accent text on a tint     hero     the one highlight card per page
+ */
+@custom-variant dark (&:where(.crm-dark, .crm-dark *));
+
+@theme {
+  --color-crm-accent: oklch(0.545 0.196 268);
+  --color-crm-accent-hover: oklch(0.49 0.2 268);
+  --color-crm-accent-deep: oklch(0.47 0.19 268);
+  --color-crm-accent-tint: oklch(0.955 0.025 268);
+  --color-crm-on-accent: oklch(0.985 0 0);
+
+  --color-crm-hero: oklch(0.545 0.196 268);
+  --color-crm-hero-muted: oklch(0.985 0 0 / 0.78);
+
+  --color-crm-ink: oklch(0.145 0 0);
+  --color-crm-ink-600: oklch(0.47 0 0);
+  --color-crm-ink-400: oklch(0.556 0 0);
+  --color-crm-sidebar: oklch(0.963 0 0);
+  --color-crm-sidebar-accent: oklch(0.912 0 0);
+  --color-crm-ground: oklch(0.975 0.002 268);
+  --color-crm-surface: oklch(1 0 0);
+  --color-crm-border: oklch(0.922 0 0);
+  --color-crm-line: oklch(0.85 0 0);
+  --color-crm-fill: oklch(0.955 0 0);
+  --color-crm-fill-2: oklch(0.93 0 0);
+  --color-crm-hover: oklch(0.982 0 0);
+
+  --color-crm-green: oklch(0.6 0.15 150);
+  --color-crm-green-bg: oklch(0.96 0.04 150);
+  --color-crm-green-fg: oklch(0.47 0.12 150);
+  --color-crm-amber: oklch(0.76 0.15 75);
+  --color-crm-amber-bg: oklch(0.97 0.045 85);
+  --color-crm-amber-fg: oklch(0.5 0.11 70);
+  --color-crm-red: oklch(0.577 0.245 27.3);
+  --color-crm-red-bg: oklch(0.96 0.03 25);
+  --color-crm-red-fg: oklch(0.52 0.2 27);
+
+  --shadow-crm-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow-crm-sm: 0 1px 2px 0 rgb(0 0 0 / 0.06), 0 1px 3px 0 rgb(0 0 0 / 0.1);
+  --shadow-crm-md: 0 2px 4px -1px rgb(0 0 0 / 0.06), 0 4px 6px -1px rgb(0 0 0 / 0.1);
+  --shadow-crm-pop: 0 4px 6px -2px rgb(0 0 0 / 0.05), 0 10px 15px -3px rgb(0 0 0 / 0.1);
+  --shadow-crm-dialog: 0 10px 10px -5px rgb(0 0 0 / 0.04), 0 20px 25px -5px rgb(0 0 0 / 0.1);
+}
+
+.crm-root {
+  --crm-font: var(--font-crm-inter);
+  --font-poppins: var(--crm-font);
+  --font-mulish: var(--crm-font);
+  font-family: var(--crm-font), ui-sans-serif, system-ui, sans-serif;
+  font-size: 14px;
+  letter-spacing: -0.006em;
+  color: var(--color-crm-ink);
+  background: var(--color-crm-sidebar);
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+}
+.crm-root[data-font="geist"] {
+  --crm-font: var(--font-crm-geist);
+}
+.crm-root[data-font="hanken"] {
+  --crm-font: var(--font-ods-sans);
+}
+.crm-root ::selection {
+  background: var(--color-crm-accent-tint);
+}
+.crm-root * {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-crm-line) transparent;
+}
+.crm-root[data-width="full"] .crm-content {
+  max-width: none;
+}
+@media (min-width: 1024px) {
+  .crm-root[data-sidebar="collapsed"] .crm-sidebar {
+    display: none;
+  }
+  .crm-root:not([data-sidebar="collapsed"]) .crm-sidebar-open {
+    display: none;
+  }
+  .crm-root[data-sidebar="collapsed"] .crm-inset {
+    margin-left: 0.75rem;
+  }
+  .crm-root[data-sidebar="collapsed"] .crm-content {
+    padding-left: 4rem;
+  }
+}
+
+.crm-root.crm-dark {
+  color-scheme: dark;
+  --color-crm-accent: oklch(0.62 0.18 268);
+  --color-crm-accent-hover: oklch(0.68 0.17 268);
+  --color-crm-accent-deep: oklch(0.8 0.1 268);
+  --color-crm-accent-tint: oklch(0.28 0.06 268);
+  --color-crm-on-accent: oklch(0.985 0 0);
+
+  --color-crm-hero: oklch(0.5 0.17 268);
+  --color-crm-hero-muted: oklch(0.985 0 0 / 0.75);
+
+  --color-crm-ink: oklch(0.985 0 0);
+  --color-crm-ink-600: oklch(0.76 0 0);
+  --color-crm-ink-400: oklch(0.64 0 0);
+  --color-crm-sidebar: oklch(0.155 0.004 268);
+  --color-crm-sidebar-accent: oklch(0.262 0 0);
+  --color-crm-ground: oklch(0.176 0.004 268);
+  --color-crm-surface: oklch(0.205 0.003 268);
+  --color-crm-border: oklch(1 0 0 / 9%);
+  --color-crm-line: oklch(1 0 0 / 18%);
+  --color-crm-fill: oklch(0.255 0 0);
+  --color-crm-fill-2: oklch(0.29 0 0);
+  --color-crm-hover: oklch(0.225 0.003 268);
+
+  --color-crm-green: oklch(0.7 0.15 152);
+  --color-crm-green-bg: oklch(0.27 0.05 152);
+  --color-crm-green-fg: oklch(0.8 0.14 152);
+  --color-crm-amber: oklch(0.75 0.15 78);
+  --color-crm-amber-bg: oklch(0.28 0.05 78);
+  --color-crm-amber-fg: oklch(0.84 0.13 80);
+  --color-crm-red: oklch(0.65 0.2 22);
+  --color-crm-red-bg: oklch(0.28 0.07 22);
+  --color-crm-red-fg: oklch(0.74 0.17 22);
+
+  --shadow-crm-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-crm-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4);
+  --shadow-crm-md: 0 4px 12px rgb(0 0 0 / 0.35);
+  --shadow-crm-pop: 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-crm-dialog: 0 24px 64px rgb(0 0 0 / 0.6);
+}
+
+/* Accent presets (Panelo's Ember, Graphite, Harbor). Panelo is the default. */
+.crm-root[data-preset="ember"] {
+  --color-crm-accent: oklch(0.62 0.19 42);
+  --color-crm-accent-hover: oklch(0.56 0.19 40);
+  --color-crm-accent-deep: oklch(0.52 0.16 40);
+  --color-crm-accent-tint: oklch(0.96 0.03 50);
+  --color-crm-hero: oklch(0.62 0.19 42);
+  --color-crm-ground: oklch(0.978 0.004 70);
+}
+.crm-root.crm-dark[data-preset="ember"] {
+  --color-crm-accent: oklch(0.68 0.17 45);
+  --color-crm-accent-hover: oklch(0.74 0.16 45);
+  --color-crm-accent-deep: oklch(0.82 0.11 50);
+  --color-crm-accent-tint: oklch(0.29 0.06 45);
+  --color-crm-hero: oklch(0.55 0.16 42);
+  --color-crm-sidebar: oklch(0.16 0.008 50);
+  --color-crm-ground: oklch(0.18 0.008 50);
+  --color-crm-surface: oklch(0.21 0.008 50);
+}
+.crm-root[data-preset="graphite"] {
+  --color-crm-accent: oklch(0.24 0 0);
+  --color-crm-accent-hover: oklch(0.34 0 0);
+  --color-crm-accent-deep: oklch(0.24 0 0);
+  --color-crm-accent-tint: oklch(0.94 0 0);
+  --color-crm-hero: oklch(0.24 0 0);
+  --color-crm-ground: oklch(0.978 0 0);
+}
+.crm-root.crm-dark[data-preset="graphite"] {
+  --color-crm-accent: oklch(0.9 0 0);
+  --color-crm-accent-hover: oklch(0.82 0 0);
+  --color-crm-accent-deep: oklch(0.92 0 0);
+  --color-crm-accent-tint: oklch(0.3 0 0);
+  --color-crm-on-accent: oklch(0.2 0 0);
+  --color-crm-hero: oklch(0.3 0 0);
+  --color-crm-sidebar: oklch(0.14 0 0);
+  --color-crm-ground: oklch(0.16 0 0);
+  --color-crm-surface: oklch(0.19 0 0);
+}
+.crm-root[data-preset="harbor"] {
+  --color-crm-accent: oklch(0.55 0.11 195);
+  --color-crm-accent-hover: oklch(0.49 0.11 195);
+  --color-crm-accent-deep: oklch(0.45 0.09 195);
+  --color-crm-accent-tint: oklch(0.955 0.025 195);
+  --color-crm-hero: oklch(0.55 0.11 195);
+  --color-crm-ground: oklch(0.978 0.003 200);
+}
+.crm-root.crm-dark[data-preset="harbor"] {
+  --color-crm-accent: oklch(0.68 0.12 195);
+  --color-crm-accent-hover: oklch(0.74 0.12 195);
+  --color-crm-accent-deep: oklch(0.82 0.08 195);
+  --color-crm-accent-tint: oklch(0.28 0.04 200);
+  --color-crm-on-accent: oklch(0.2 0.02 200);
+  --color-crm-hero: oklch(0.5 0.1 195);
+  --color-crm-sidebar: oklch(0.16 0.006 205);
+  --color-crm-ground: oklch(0.18 0.006 205);
+  --color-crm-surface: oklch(0.21 0.007 205);
+}
+
+@keyframes crm-fade {
+  from { opacity: 0; }
+}
+@keyframes crm-pop {
+  from { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@keyframes crm-slide {
+  from { transform: translateX(24px); opacity: 0; }
+}
+@utility animate-crm-fade {
+  animation: crm-fade 150ms ease-out both;
+}
+@utility animate-crm-pop {
+  animation: crm-pop 180ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@utility animate-crm-slide {
+  animation: crm-slide 220ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .crm-root * { animation-duration: 1ms !important; }
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

@@ -2,6 +2,7 @@ import { Nav } from "@/components/ui/Nav";
 import { Footer } from "@/components/ui/Footer";
 import { ClosingCtaBand, ContentSections, PageHero, type Block } from "@/components/content/ContentBlocks";
 import { photos } from "@/components/content/images";
+import { TruckRates } from "@/components/ui/TruckRates";
 
 const metaTitle = "Removalists Melbourne Cost | Movera Pricing";
 const metaDescription =
@@ -54,6 +55,8 @@ const sections: Block[] = [
   },
   {
     heading: "Packing and Other Moving Support",
+    image: photos.packing("Movera team packing and wrapping furniture for a move"),
+    imageSide: "left",
     body: [
       "The final cost may also depend on whether you need additional help beyond transport.",
       "Movera provides services such as:",
@@ -74,6 +77,7 @@ const sections: Block[] = [
   },
   {
     heading: "Getting a Moving Quote",
+    asideImage: photos.packingWarehouse("Movera team preparing boxes before a quoted move"),
     body: ["When requesting a quote, it helps to share:"],
     list: [
       "Moving date",
@@ -103,9 +107,26 @@ export default function PricingPage() {
           "A short move between two Melbourne suburbs may still take more time if there are stairs, limited parking or a larger amount of furniture. A longer move may be easier to manage if both properties have direct access.",
           "Movera looks at the details of the job before providing a moving quote.",
         ]}
-        image={photos.fleet("Movera removal trucks in Melbourne")}
+        image={photos.loading("Movera crew checking an inventory to estimate the cost of a move")}
         ctaLabel="Request a Moving Quote"
       />
+
+      {/* Hourly rate cards */}
+      <section id="rates" className="border-t border-border">
+        <div className="max-w-[1180px] mx-auto px-5 sm:px-8 py-14 sm:py-16">
+          <div className="text-xs font-display font-semibold tracking-[1.5px] uppercase text-ink-400 mb-3">
+            Our Hourly Rates
+          </div>
+          <h2 className="font-display font-bold text-[26px] sm:text-[28px] leading-[1.2] text-ink-800 m-0 mb-3 max-w-[640px]">
+            Pick the truck that fits your move
+          </h2>
+          <p className="text-[15px] leading-[1.65] max-w-[620px] m-0 mb-10">
+            Every rate includes two trained removalists, a fully equipped truck and $100,000 goods-in-transit
+            cover. Not sure which size you need? We&rsquo;ll recommend one when we quote.
+          </p>
+          <TruckRates />
+        </div>
+      </section>
 
       <ContentSections blocks={sections} />
 

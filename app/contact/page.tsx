@@ -1,6 +1,8 @@
 import { Card } from "@/components/ui/Card";
 import { Nav } from "@/components/ui/Nav";
 import { CTABand, Footer } from "@/components/ui/Footer";
+import { FillPhoto } from "@/components/content/ContentBlocks";
+import { photos } from "@/components/content/images";
 
 export const metadata = {
   title: "Contact Us | Movera Removals & Storage",
@@ -13,29 +15,40 @@ export const metadata = {
   },
 };
 
-const locations = [
-  { city: "Head Office", address: ["Suite 1208/530 Little Collins Street,", "Melbourne VIC 3000"] },
-];
+const office = { label: "Our Office", address: ["Suite 1208/530 Little Collins Street,", "Melbourne VIC 3000"] };
 
 export default function ContactPage() {
   return (
     <div className="bg-gray-50 font-sans text-ink-600">
       <Nav />
 
-      <section className="max-w-[1180px] mx-auto px-8 pt-16 pb-10">
-        <div className="text-xs font-display font-semibold tracking-[1.5px] uppercase text-ink-400 mb-6">
-          Contact Movera
+      <section className="max-w-[1180px] mx-auto px-5 sm:px-8 pt-14 pb-12">
+        <div className="grid gap-10 lg:gap-14 lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="self-center">
+            <div className="text-xs font-display font-semibold tracking-[1.5px] uppercase text-ink-400 mb-6">
+              Contact Movera
+            </div>
+            <h1 className="font-display font-bold text-5xl leading-[1.1] text-ink-800 m-0 mb-6 max-w-[720px]">
+              Get in touch.
+            </h1>
+            <p className="text-[17px] leading-[1.65] max-w-[640px] m-0">
+              Questions about your move, a quote, or an existing booking? Our team is on hand across Melbourne and
+              surrounding suburbs.
+            </p>
+          </div>
+          <FillPhoto image={photos.team("The Movera team, ready to help with your move")} priority />
         </div>
-        <h1 className="font-display font-bold text-5xl leading-[1.1] text-ink-800 m-0 mb-6 max-w-[720px]">
-          Get in touch.
-        </h1>
-        <p className="text-[17px] leading-[1.65] max-w-[640px]">
-          Questions about your move, a quote, or an existing booking? Our team is on hand across Melbourne and
-          surrounding suburbs.
-        </p>
       </section>
 
-      <section className="max-w-[1180px] mx-auto px-8 pb-16 grid md:grid-cols-2 gap-6">
+      <section className="max-w-[1180px] mx-auto px-5 sm:px-8 pb-16 grid md:grid-cols-3 gap-6">
+        <Card>
+          <div className="font-display font-semibold text-[16px] text-ink-800 mb-2">{office.label}</div>
+          <address className="not-italic text-sm leading-[1.6]">
+            {office.address.map((line) => (
+              <div key={line}>{line}</div>
+            ))}
+          </address>
+        </Card>
         <Card>
           <div className="font-display font-semibold text-[16px] text-ink-800 mb-2">Call Us</div>
           <p className="m-0 text-sm leading-[1.6]">
@@ -52,29 +65,6 @@ export default function ContactPage() {
             </a>
           </p>
         </Card>
-      </section>
-
-      <section className="bg-white border-y border-border">
-        <div className="max-w-[1180px] mx-auto px-8 py-14">
-          <div className="text-xs font-display font-semibold tracking-[1.5px] uppercase text-ink-400 mb-3">
-            Find Us
-          </div>
-          <h2 className="font-display font-bold text-[28px] text-ink-800 m-0 mb-8 max-w-[640px]">
-            Our office
-          </h2>
-          <div className="grid sm:grid-cols-3 gap-6">
-            {locations.map((loc) => (
-              <Card key={loc.city}>
-                <div className="font-display font-semibold text-[16px] text-ink-800 mb-2">{loc.city}</div>
-                <div className="text-sm leading-[1.6]">
-                  {loc.address.map((line) => (
-                    <div key={line}>{line}</div>
-                  ))}
-                </div>
-              </Card>
-            ))}
-          </div>
-        </div>
       </section>
 
       <div className="max-w-[1180px] mx-auto px-8 py-16">

@@ -9,6 +9,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label, Select, Textarea } from "@/components/ui/Input";
+import { checkPhoneValidity, isValidAuPhone, PHONE_ERROR } from "@/lib/phone";
 
 type Role = "Ground Supervisor" | "Sub-Contractor" | "Other";
 
@@ -51,10 +52,16 @@ function CareerApplicationFormInner() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    if (!isValidAuPhone(String(formData.get("phone") ?? ""))) {
+      setError(PHONE_ERROR);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const formData = new FormData(e.currentTarget);
       const name = String(formData.get("name") ?? "");
       const email = String(formData.get("email") ?? "");
       const phone = String(formData.get("phone") ?? "");
@@ -151,7 +158,7 @@ function CareerApplicationFormInner() {
             <Label htmlFor="app-phone" className="text-xs uppercase tracking-wide">
               Phone number
             </Label>
-            <Input id="app-phone" name="phone" type="tel" placeholder="04XX XXX XXX" required className="bg-white" />
+            <Input id="app-phone" name="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="04XX XXX XXX" required onChange={(e) => checkPhoneValidity(e.currentTarget)} className="bg-white" />
           </div>
         </div>
 

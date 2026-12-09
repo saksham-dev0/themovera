@@ -6,7 +6,7 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import { useCan, useSession } from "./session";
 import { draftFromJob, type JobDraft } from "./JobModal";
-import { Chevron, Loading, Modal, Segmented, errorText } from "./ui";
+import { Chevron, Loading, Modal, Notice, Segmented, errorText } from "./ui";
 import { TIME_SLOTS, slotMeta } from "@/lib/crm/constants";
 import { addDays, weekStart } from "@/lib/crm/format";
 import { useClock } from "@/lib/crm/useClock";
@@ -145,17 +145,17 @@ export function ScheduleCalendar({
   const inView = mode === "month" ? live.filter((j) => monthKey(j.date) === monthKey(cursor)) : live;
 
   return (
-    <div className="overflow-hidden rounded-[12px] border border-border bg-white">
+    <div className="overflow-hidden rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 px-4 py-3.5 sm:px-5">
-        <h2 className="m-0 font-display text-xl font-bold text-ink-800">
+        <h2 className="m-0 text-[17px] font-semibold text-crm-ink">
           {mode === "month" ? monthLabel(cursor) : weekTitle(from, to)}
         </h2>
         {jobs && (
-          <span className="text-xs text-ink-400">
+          <span className="text-xs text-crm-ink-600">
             {inView.length} job{inView.length === 1 ? "" : "s"}
             {inView.some((j) => j.status === "unassigned") && (
-              <span className="font-semibold text-danger"> · {inView.filter((j) => j.status === "unassigned").length} unassigned</span>
+              <span className="font-medium text-crm-red-fg"> · {inView.filter((j) => j.status === "unassigned").length} unassigned</span>
             )}
           </span>
         )}
@@ -171,7 +171,7 @@ export function ScheduleCalendar({
           <button
             type="button"
             onClick={() => setCursor(today)}
-            className="h-8 rounded-sm border-[1.5px] border-border bg-white px-3 font-display text-xs font-semibold text-ink-800 hover:bg-gray-50 cursor-pointer"
+            className="h-8 rounded-lg border border-crm-border bg-crm-surface px-3 text-[13px] font-medium text-crm-ink shadow-crm-xs transition-colors hover:bg-crm-hover cursor-pointer"
           >
             Today
           </button>
@@ -185,7 +185,7 @@ export function ScheduleCalendar({
           </div>
         </div>
       </div>
-      {err && <div className="mx-5 mb-3 rounded-sm bg-danger-bg px-3 py-2 text-sm text-danger">{err}</div>}
+      {err && <Notice className="mx-5 mb-3">{err}</Notice>}
 
       {!jobs ? (
         <Loading />
@@ -215,11 +215,11 @@ export function ScheduleCalendar({
         />
       )}
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-2.5 text-[11px] text-ink-400">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-crm-fill px-5 py-2.5 text-xs text-crm-ink-600">
         {TIME_SLOTS.map((s) => (
           <span key={s.id} className="inline-flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-pill ${s.dot}`} />
-            {s.label} {s.window}
+            <span className={`h-2 w-2 rounded-[2px] ${s.dot}`} />
+            {s.label} <span className="text-crm-ink-400">{s.window}</span>
           </span>
         ))}
         {editable && (
@@ -271,7 +271,7 @@ function IconBtn({ label, onClick, children }: { label: string; onClick: () => v
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="grid h-8 w-8 place-items-center rounded-sm text-ink-600 hover:bg-gray-100 cursor-pointer"
+      className="grid h-8 w-8 place-items-center rounded-lg text-crm-ink-600 transition-colors hover:bg-crm-fill hover:text-crm-ink cursor-pointer"
     >
       {children}
     </button>
@@ -283,8 +283,8 @@ function DayNumber({ ymd, today, showMonth }: { ymd: string; today: string; show
   const [, m, d] = ymdParts(ymd);
   return (
     <span
-      className={`inline-grid h-6 min-w-6 place-items-center rounded-pill px-1.5 text-xs tabular-nums ${
-        isToday ? "bg-danger font-bold text-white" : "text-ink-600"
+      className={`inline-grid h-6 min-w-6 place-items-center rounded-full px-1.5 text-xs tabular-nums ${
+        isToday ? "bg-crm-accent font-semibold text-crm-on-accent" : "text-crm-ink-600"
       }`}
     >
       {showMonth && !isToday ? `${MONTHS[m - 1].slice(0, 3)} ${d}` : d}
@@ -321,32 +321,32 @@ function EventPill({
         onOpen();
       }}
       title={`${job.customerName} · ${slot.label} ${slot.window}${who.length ? ` · ${who.join(", ")}` : " · Unassigned"}`}
-      className={`group/ev flex w-full min-w-0 items-center gap-1.5 rounded-[6px] border border-border bg-white px-1.5 py-1 text-left shadow-[0_1px_2px_rgba(24,44,38,0.06)] transition-colors hover:bg-gray-50 cursor-pointer ${
+      className={`group/ev flex w-full min-w-0 items-center gap-1.5 rounded-lg border border-crm-border bg-crm-surface px-1.5 py-1 text-left shadow-crm-xs transition-colors hover:bg-crm-hover cursor-pointer ${
         cancelled ? "opacity-50" : ""
       }`}
     >
-      <span className={`h-full min-h-3.5 w-[3px] shrink-0 self-stretch rounded-pill ${slot.dot}`} />
+      <span className={`h-full min-h-3.5 w-[3px] shrink-0 self-stretch rounded-full ${slot.dot}`} />
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[11px] font-semibold leading-tight text-ink-800 ${cancelled ? "line-through" : ""}`}>
+        <span className={`block truncate text-[11px] font-semibold leading-tight text-crm-ink ${cancelled ? "line-through" : ""}`}>
           {job.customerName}
         </span>
         {detailed ? (
-          <span className="block truncate text-[11px] leading-tight text-ink-400">
+          <span className="block truncate text-[11px] leading-tight text-crm-ink-400">
             {job.startTime ? fmtHour(startHour(job)) : slot.window} · {job.pickupAddress}
           </span>
         ) : (
-          <span className="hidden truncate text-[10px] leading-tight text-ink-400 sm:block">
+          <span className="hidden truncate text-[10px] leading-tight text-crm-ink-400 sm:block">
             {job.startTime ? fmtHour(startHour(job)) : slot.window}
           </span>
         )}
         {detailed && (
-          <span className={`block truncate text-[11px] leading-tight ${who.length ? "text-ink-600" : "font-semibold text-danger"}`}>
+          <span className={`block truncate text-[11px] leading-tight ${who.length ? "text-crm-ink-600" : "font-medium text-crm-red-fg"}`}>
             {who.length ? who.join(", ") : "Unassigned"}
           </span>
         )}
       </span>
       {!detailed && job.assigneeIds.length === 0 && !cancelled && (
-        <span className="h-1.5 w-1.5 shrink-0 rounded-pill bg-danger" title="Unassigned" />
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-crm-red" title="Unassigned" />
       )}
     </button>
   );
@@ -382,9 +382,9 @@ function MonthGrid({
   const [over, setOver] = useState<string | null>(null);
   return (
     <div>
-      <div className="grid grid-cols-7 border-y border-border">
+      <div className="grid grid-cols-7 border-y border-crm-border">
         {WEEKDAYS.map((d, i) => (
-          <div key={d} className={`px-2 py-1.5 text-[11px] font-semibold text-ink-400 ${i ? "border-l border-border" : ""}`}>
+          <div key={d} className={`px-2 py-1.5 text-[11px] font-semibold text-crm-ink-400 ${i ? "border-l border-crm-border" : ""}`}>
             {d}
           </div>
         ))}
@@ -414,9 +414,9 @@ function MonthGrid({
                 const id = e.dataTransfer.getData("text/job");
                 if (id) onMove(id as Id<"jobs">, day);
               }}
-              className={`group relative flex min-h-[104px] min-w-0 flex-col gap-1 border-b border-border p-1 sm:min-h-[124px] sm:p-1.5 ${
+              className={`group relative flex min-h-[104px] min-w-0 flex-col gap-1 border-b border-crm-border p-1 sm:min-h-[124px] sm:p-1.5 ${
                 i % 7 ? "border-l" : ""
-              } ${over === day ? "bg-teal-50" : weekend || outside ? "bg-gray-50" : "bg-white"}`}
+              } ${over === day ? "bg-crm-accent-tint" : weekend || outside ? "bg-crm-ground" : "bg-crm-surface"}`}
             >
               <div className="flex items-center justify-between">
                 {editable ? (
@@ -424,7 +424,7 @@ function MonthGrid({
                     type="button"
                     onClick={() => onAdd(day)}
                     aria-label={`Assign a lead on ${day}`}
-                    className="grid h-6 w-6 place-items-center rounded-[6px] text-sm leading-none text-ink-400 opacity-0 hover:bg-gray-100 hover:text-ink-800 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                    className="grid h-6 w-6 place-items-center rounded-lg text-sm leading-none text-crm-ink-400 opacity-0 hover:bg-crm-fill hover:text-crm-ink group-hover:opacity-100 focus:opacity-100 cursor-pointer"
                   >
                     +
                   </button>
@@ -442,7 +442,7 @@ function MonthGrid({
                 <button
                   type="button"
                   onClick={() => onMore(day)}
-                  className="rounded-[6px] px-1.5 py-0.5 text-left text-[11px] font-semibold text-ink-400 hover:bg-gray-100 hover:text-ink-800 cursor-pointer"
+                  className="rounded-lg px-1.5 py-0.5 text-left text-[11px] font-semibold text-crm-ink-400 hover:bg-crm-fill hover:text-crm-ink cursor-pointer"
                 >
                   {hidden} more
                 </button>
@@ -513,11 +513,11 @@ function WeekGrid({
   return (
     <div>
       {/* Day headers */}
-      <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-y border-border sm:grid-cols-[56px_repeat(7,minmax(0,1fr))]">
+      <div className="grid grid-cols-[44px_repeat(7,minmax(0,1fr))] border-y border-crm-border sm:grid-cols-[56px_repeat(7,minmax(0,1fr))]">
         <div />
         {days.map((day, i) => (
-          <div key={day} className={`group flex flex-col items-center gap-0.5 border-l border-border py-2 ${i >= 5 ? "bg-gray-50" : ""}`}>
-            <span className="text-[11px] font-semibold text-ink-400">{WEEKDAYS[i]}</span>
+          <div key={day} className={`group flex flex-col items-center gap-0.5 border-l border-crm-border py-2 ${i >= 5 ? "bg-crm-ground" : ""}`}>
+            <span className="text-[11px] font-semibold text-crm-ink-400">{WEEKDAYS[i]}</span>
             <DayNumber ymd={day} today={today} />
           </div>
         ))}
@@ -527,7 +527,7 @@ function WeekGrid({
       <div className="relative grid grid-cols-[44px_repeat(7,minmax(0,1fr))] sm:grid-cols-[56px_repeat(7,minmax(0,1fr))]">
         <div className="relative" style={{ height: hours.length * HOUR_PX }}>
           {hours.map((h, i) => (
-            <div key={h} className="absolute right-1.5 -translate-y-1/2 text-[10px] text-ink-400 sm:right-2" style={{ top: i * HOUR_PX }}>
+            <div key={h} className="absolute right-1.5 -translate-y-1/2 text-[10px] text-crm-ink-400 sm:right-2" style={{ top: i * HOUR_PX }}>
               {i === 0 ? "" : fmtHour(h).toUpperCase()}
             </div>
           ))}
@@ -538,7 +538,7 @@ function WeekGrid({
           return (
             <div
               key={day}
-              className={`relative border-l border-border ${over === day ? "bg-teal-50" : di >= 5 ? "bg-gray-50" : ""}`}
+              className={`relative border-l border-crm-border ${over === day ? "bg-crm-accent-tint" : di >= 5 ? "bg-crm-ground" : ""}`}
               style={{ height: hours.length * HOUR_PX }}
               onDragOver={
                 editable
@@ -558,7 +558,7 @@ function WeekGrid({
               onDoubleClick={editable ? () => onAdd(day) : undefined}
             >
               {hours.map((h, i) => (
-                <div key={h} className="absolute inset-x-0 border-t border-border/70" style={{ top: i * HOUR_PX }} />
+                <div key={h} className="absolute inset-x-0 border-t border-crm-border/70" style={{ top: i * HOUR_PX }} />
               ))}
               {items.map(({ job, start, end, lane, lanes }) => {
                 const slot = slotMeta(job.timeSlot);
@@ -574,7 +574,7 @@ function WeekGrid({
                       e.dataTransfer.effectAllowed = "move";
                     }}
                     onClick={() => onOpen(job)}
-                    className={`absolute overflow-hidden rounded-[6px] border border-l-[3px] px-1.5 py-1 text-left shadow-[0_1px_2px_rgba(24,44,38,0.08)] hover:shadow-raised cursor-pointer ${slot.card}`}
+                    className={`absolute overflow-hidden rounded-lg border border-l-[3px] px-1.5 py-1 text-left shadow-[0_1px_2px_rgba(23,21,26,0.08)] hover:shadow-crm-md cursor-pointer ${slot.card}`}
                     style={{
                       top: (start - DAY_START) * HOUR_PX + 1,
                       height,
@@ -584,11 +584,11 @@ function WeekGrid({
                     title={`${job.customerName} · ${fmtHour(start)}–${fmtHour(end)}`}
                   >
                     <span className={`block truncate text-[11px] font-bold leading-tight ${slot.text}`}>{job.customerName}</span>
-                    <span className="block truncate text-[10px] leading-tight text-ink-600">
+                    <span className="block truncate text-[10px] leading-tight text-crm-ink-600">
                       {fmtHour(start)}–{fmtHour(end)}
                     </span>
                     {height > 46 && (
-                      <span className={`block truncate text-[10px] leading-tight ${who.length ? "text-ink-800" : "font-semibold text-danger"}`}>
+                      <span className={`block truncate text-[10px] leading-tight ${who.length ? "text-crm-ink" : "font-semibold text-crm-red"}`}>
                         {who.length ? who.join(", ") : "Unassigned"}
                       </span>
                     )}
@@ -597,8 +597,8 @@ function WeekGrid({
               })}
               {isToday && nowH >= DAY_START && nowH <= DAY_END && (
                 <div className="pointer-events-none absolute inset-x-0 z-10" style={{ top: (nowH - DAY_START) * HOUR_PX }}>
-                  <div className="absolute -left-1 -top-1 h-2 w-2 rounded-pill bg-danger" />
-                  <div className="h-[2px] bg-danger" />
+                  <div className="absolute -left-1 -top-1 h-2 w-2 rounded-full bg-crm-red" />
+                  <div className="h-[2px] bg-crm-red" />
                 </div>
               )}
             </div>

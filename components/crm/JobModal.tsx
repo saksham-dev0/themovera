@@ -6,7 +6,9 @@ import { api } from "@/convex/_generated/api";
 import type { Doc, Id } from "@/convex/_generated/dataModel";
 import type { FunctionReturnType } from "convex/server";
 import { useCan, useSession } from "./session";
-import { Btn, Field, Modal, NumberInput, SelectInput, TextArea, TextInput, errorText } from "./ui";
+import { Icon } from "./icons";
+import { Btn, Field, Modal, NumberInput, SelectInput, TextArea, TextInput, errorText, linkBtn } from "./ui";
+import Link from "next/link";
 import { JOB_STATUSES, RESOURCE_KINDS, TIME_SLOTS, slotMeta, type JobStatus, type TimeSlot } from "@/lib/crm/constants";
 import { shortDate, smsHref } from "@/lib/crm/format";
 import { TRUCKS } from "@/convex/crm/quoteMath";
@@ -173,16 +175,23 @@ function JobForm({ initial, onClose }: { initial: JobDraft; onClose: () => void 
       footer={
         <>
           <Btn
-            variant="outline"
+            variant="secondary"
             onClick={async () => {
               await navigator.clipboard.writeText(sheet);
               setCopied(true);
             }}
           >
-            {copied ? "Copied ✓" : "Copy job sheet"}
+            <Icon name={copied ? "check" : "copy"} size={14} />
+            {copied ? "Copied" : "Copy job sheet"}
           </Btn>
+          {d.jobId && (
+            <Link href={`/crm/operations/jobs/${d.jobId}`} className={linkBtn} onClick={onClose}>
+              <Icon name="file" size={14} />
+              Job sheet & invoice
+            </Link>
+          )}
           <span className="flex-1" />
-          <Btn variant="ghost" onClick={onClose}>
+          <Btn variant="secondary" onClick={onClose}>
             Close
           </Btn>
           {editable && (
@@ -202,22 +211,22 @@ function JobForm({ initial, onClose }: { initial: JobDraft; onClose: () => void 
             </Field>
           </div>
           <div>
-            <div className="mb-1.5 font-display text-xs font-semibold text-ink-800">Arrival window</div>
+            <div className="mb-1.5 text-[13px] font-medium text-crm-ink">Arrival window</div>
             <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
               {TIME_SLOTS.map((s) => (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => set("timeSlot", s.id)}
-                  className={`rounded-sm border-[1.5px] px-2.5 py-2 text-left cursor-pointer transition-all ${s.card} ${
-                    d.timeSlot === s.id ? "ring-2 ring-teal-500 ring-offset-2" : "opacity-75 hover:opacity-100"
+                  className={`rounded-lg border px-2.5 py-2 text-left cursor-pointer transition-all ${s.card} ${
+                    d.timeSlot === s.id ? "ring-2 ring-crm-accent ring-offset-1 ring-offset-crm-surface" : "opacity-70 hover:opacity-100"
                   }`}
                 >
-                  <div className={`flex items-center gap-1.5 text-xs font-bold ${s.text}`}>
-                    <span className={`h-2 w-2 rounded-pill ${s.dot}`} />
+                  <div className={`flex items-center gap-1.5 text-xs font-semibold ${s.text}`}>
+                    <span className={`h-2 w-2 rounded-[2px] ${s.dot}`} />
                     {s.label}
                   </div>
-                  <div className="text-[11px] text-ink-600">{s.window}</div>
+                  <div className="text-[11px] text-crm-ink-600">{s.window}</div>
                 </button>
               ))}
             </div>
@@ -256,11 +265,11 @@ function JobForm({ initial, onClose }: { initial: JobDraft; onClose: () => void 
         </div>
 
         <div className="flex min-w-0 flex-col gap-2">
-          <div className="font-display text-xs font-semibold text-ink-800">Assign trucker / sub-contractor / crew</div>
+          <div className="text-[13px] font-medium text-crm-ink">Assign trucker / sub-contractor / crew</div>
           {resources === undefined ? (
-            <div className="text-sm text-ink-400">Loading…</div>
+            <div className="text-sm text-crm-ink-400">Loading…</div>
           ) : resources.length === 0 ? (
-            <div className="rounded-sm border border-dashed border-border p-4 text-sm text-ink-400">
+            <div className="rounded-lg border border-dashed border-crm-line p-4 text-[13px] text-crm-ink-600">
               No crew yet — add truckers and sub-contractors in the “Crew & sub-contractors” tab.
             </div>
           ) : (
@@ -270,20 +279,21 @@ function JobForm({ initial, onClose }: { initial: JobDraft; onClose: () => void 
                 if (!group.length) return null;
                 return (
                   <div key={k.id} className="mb-2">
-                    <div className="mb-1.5 font-display text-[11px] font-semibold uppercase tracking-[1.5px] text-ink-400">
-                      {k.icon} {k.label}s
+                    <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-crm-ink-600">
+                      <Icon name={k.icon} size={13} />
+                      {k.label}s
                     </div>
                     {group.map((r) => (
                       <label
                         key={r._id}
-                        className={`mb-1 flex items-center gap-2.5 rounded-sm border-[1.5px] px-3 py-2 text-sm cursor-pointer ${
-                          d.assigneeIds.includes(r._id) ? "border-teal-500 bg-teal-50" : "border-border bg-white hover:bg-gray-50"
+                        className={`mb-1 flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm transition-colors cursor-pointer ${
+                          d.assigneeIds.includes(r._id) ? "border-crm-accent bg-crm-accent-tint" : "border-crm-border bg-crm-surface hover:bg-crm-hover"
                         }`}
                       >
-                        <input type="checkbox" className="accent-teal-500" checked={d.assigneeIds.includes(r._id)} onChange={() => toggle(r._id)} />
+                        <input type="checkbox" className="accent-crm-accent" checked={d.assigneeIds.includes(r._id)} onChange={() => toggle(r._id)} />
                         <span className="min-w-0 flex-1">
-                          <span className="font-semibold text-ink-800">{r.name}</span>
-                          <span className="block truncate text-xs text-ink-400">
+                          <span className="font-medium text-crm-ink">{r.name}</span>
+                          <span className="block truncate text-xs text-crm-ink-600">
                             {[r.truckSize && `${r.truckSize} truck`, r.crewSize && `${r.crewSize} crew`, r.phone].filter(Boolean).join(" · ")}
                           </span>
                         </span>
@@ -295,7 +305,7 @@ function JobForm({ initial, onClose }: { initial: JobDraft; onClose: () => void 
             </div>
           )}
           {conflicts && conflicts.length > 0 && (
-            <div className="rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <div className="rounded-lg border border-crm-amber-bg bg-crm-amber-bg px-3 py-2 text-xs text-crm-amber-fg">
               <div className="font-semibold">Double-booking warning ({slotMeta(d.timeSlot).label})</div>
               {conflicts.map((c) => (
                 <div key={c}>• {c}</div>
@@ -305,21 +315,22 @@ function JobForm({ initial, onClose }: { initial: JobDraft; onClose: () => void 
           {assigned.length > 0 && (
             <div className="mt-1 flex flex-wrap gap-1.5">
               {assigned.map((r) => (
-                <a key={r._id} href={smsHref(r.phone, sheet)} className="rounded-pill border border-border bg-white px-2.5 py-1 text-xs font-semibold text-ink-800 no-underline hover:bg-gray-50">
-                  💬 Text {r.name.split(" ")[0]}
+                <a key={r._id} href={smsHref(r.phone, sheet)} className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-crm-border bg-crm-surface px-2.5 text-xs font-medium text-crm-ink no-underline transition-colors hover:bg-crm-hover">
+                  <Icon name="message" size={13} />
+                  Text {r.name.split(" ")[0]}
                 </a>
               ))}
             </div>
           )}
-          <pre className="mt-2 whitespace-pre-wrap rounded-sm bg-gray-50 p-3 font-sans text-xs text-ink-600">{sheet}</pre>
+          <pre className="mt-2 whitespace-pre-wrap rounded-lg border border-crm-border bg-crm-ground p-3 font-sans text-xs text-crm-ink-600">{sheet}</pre>
         </div>
       </fieldset>
       {!d.jobId && d.leadStatus && d.leadStatus !== "booked" && (
-        <div className="mt-4 rounded-[10px] border border-info-border bg-info-bg px-4 py-2.5 text-xs text-ink-800">
+        <div className="mt-4 rounded-xl border border-crm-accent/25 bg-crm-accent-tint px-4 py-2.5 text-xs text-crm-ink">
           Scheduling this job marks the lead <strong>Closed – Booked</strong> in Sales.
         </div>
       )}
-      {err && <div className="mt-3 rounded-sm bg-danger-bg px-3 py-2 text-sm text-danger">{err}</div>}
+      {err && <div className="mt-3 rounded-xl bg-crm-red-bg px-4 py-3 text-sm font-medium text-crm-red-fg">{err}</div>}
     </Modal>
   );
 }

@@ -49,6 +49,7 @@ export default function GuidesIndexPage() {
           "When should you start packing? What should be ready before the movers arrive? How do apartment lift bookings work? What details should you have ready before requesting a moving quote?",
           "The Movera guides are designed to answer practical questions like these and help customers prepare before moving day.",
         ]}
+        image={photos.house("Movera removalists on moving day in Melbourne")}
         ctaLabel="View Removal Services"
         ctaHref="/services"
       />

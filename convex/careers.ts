@@ -1,4 +1,5 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { normalizeAuPhone, PHONE_ERROR } from "../lib/phone";
 import { mutation } from "./_generated/server";
 
 export const generateUploadUrl = mutation({
@@ -24,6 +25,8 @@ export const submit = mutation({
   },
   returns: v.id("jobApplications"),
   handler: async (ctx, args) => {
-    return await ctx.db.insert("jobApplications", args);
+    const phone = normalizeAuPhone(args.phone);
+    if (!phone) throw new ConvexError(PHONE_ERROR);
+    return await ctx.db.insert("jobApplications", { ...args, phone });
   },
 });

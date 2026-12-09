@@ -8,7 +8,8 @@ import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { useCan, useSession } from "./session";
 import { JobModal, draftFromJob, draftFromLead, type JobDraft } from "./JobModal";
-import { Btn, Chip, CloseBtn, Drawer, Field, Loading, Modal, NumberInput, SelectInput, TextArea, TextInput, errorText } from "./ui";
+import { Icon, type IconName } from "./icons";
+import { Btn, Chip, CloseBtn, Drawer, Field, Loading, Modal, Notice, NumberInput, SelectInput, TextArea, TextInput, errorText, linkBtn } from "./ui";
 import {
   LEAD_STATUSES,
   LOST_REASONS,
@@ -22,14 +23,17 @@ import { dateTime, mapsHref, money, shortDate, smsHref, telHref } from "@/lib/cr
 
 type ActivityKind = "note" | "call" | "email" | "sms";
 
-const ACTIVITY_ICON: Record<string, string> = {
-  note: "✎",
-  call: "☎",
-  email: "✉",
-  sms: "💬",
-  status: "⇄",
-  system: "•",
+const ACTIVITY_ICON: Record<string, IconName> = {
+  note: "note",
+  call: "phone",
+  email: "mail",
+  sms: "message",
+  status: "swap",
+  system: "zap",
 };
+
+const section = "rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs p-4";
+const sectionTitle = "m-0 text-sm font-semibold text-crm-ink";
 
 function templates(first: string, staff: string) {
   return [
@@ -72,6 +76,8 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
 
   const [lostOpen, setLostOpen] = useState(false);
   const [lostReason, setLostReason] = useState(LOST_REASONS[0]);
+  const [lostNote, setLostNote] = useState("");
+  const [lostErr, setLostErr] = useState<string | null>(null);
   const [kind, setKind] = useState<ActivityKind>("note");
   const [body, setBody] = useState("");
   const [err, setErr] = useState<string | null>(null);
@@ -85,7 +91,7 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
   }>(null);
 
   if (lead === undefined) return <Loading />;
-  if (lead === null) return <div className="p-6 text-sm">Lead not found.</div>;
+  if (lead === null) return <div className="p-6 text-sm text-crm-ink-600">Lead not found.</div>;
 
   const canSell = can("sales");
   const first = lead.name.split(" ")[0] || "there";
@@ -102,21 +108,24 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
   }
 
   function changeStatus(s: LeadStatus) {
-    if (s === "lost") return setLostOpen(true);
+    if (s === "lost") {
+      setLostErr(null);
+      return setLostOpen(true);
+    }
     void run(() => updateStatus({ token, leadId, status: s }));
   }
 
   return (
     <div className="flex min-h-full flex-col">
       {/* Header */}
-      <div className="sticky top-0 z-10 border-b border-border bg-white px-5 py-4">
+      <div className="sticky top-0 z-10 border-b border-crm-border bg-crm-surface px-5 py-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-xs text-ink-400">
+            <div className="text-xs text-crm-ink-400">
               {lead.reference ? `#${lead.reference} · ` : ""}
               {lead.source} · created {dateTime(lead._creationTime)}
             </div>
-            <h2 className="m-0 mt-0.5 truncate font-display text-xl font-bold text-ink-800">{lead.name}</h2>
+            <h2 className="m-0 mt-0.5 truncate text-lg font-semibold text-crm-ink">{lead.name}</h2>
           </div>
           <CloseBtn onClick={onClose} />
         </div>
@@ -136,15 +145,18 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
               </option>
             ))}
           </SelectInput>
-          <a href={telHref(lead.phone)} className="inline-flex h-8 items-center rounded-sm border-[1.5px] border-teal-500 bg-white px-3 font-display text-xs font-semibold text-teal-500 no-underline hover:bg-teal-50">
-            ☎ Call
+          <a href={telHref(lead.phone)} className={linkBtn}>
+            <Icon name="phone" size={14} />
+            Call
           </a>
-          <a href={smsHref(lead.phone)} className="inline-flex h-8 items-center rounded-sm border-[1.5px] border-teal-500 bg-white px-3 font-display text-xs font-semibold text-teal-500 no-underline hover:bg-teal-50">
-            💬 SMS
+          <a href={smsHref(lead.phone)} className={linkBtn}>
+            <Icon name="message" size={14} />
+            SMS
           </a>
           {lead.email && (
-            <a href={`mailto:${lead.email}`} className="inline-flex h-8 items-center rounded-sm border-[1.5px] border-teal-500 bg-white px-3 font-display text-xs font-semibold text-teal-500 no-underline hover:bg-teal-50">
-              ✉ Email
+            <a href={`mailto:${lead.email}`} className={linkBtn}>
+              <Icon name="mail" size={14} />
+              Email
             </a>
           )}
           {canSell && (
@@ -157,19 +169,23 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
                 })
               }
             >
-              + Create quotation
+              <Icon name="plus" size={14} strokeWidth={2.5} />
+              Create quotation
             </Btn>
           )}
         </div>
-        {lead.status === "lost" && lead.lostReason && (
-          <div className="mt-2 text-xs text-rose-700">Lost reason: {lead.lostReason}</div>
+        {lead.status === "lost" && (lead.lostReason || lead.lostNote) && (
+          <div className="mt-3 rounded-lg border border-crm-red/20 bg-crm-red-bg px-3 py-2 text-[13px] text-crm-red-fg">
+            <div className="font-semibold">Dropped · {lead.lostReason ?? "No reason given"}</div>
+            {lead.lostNote && <p className="m-0 mt-0.5 whitespace-pre-wrap">{lead.lostNote}</p>}
+          </div>
         )}
-        {err && <div className="mt-2 rounded-sm bg-danger-bg px-3 py-2 text-xs text-danger">{err}</div>}
+        {err && <Notice className="mt-2">{err}</Notice>}
       </div>
 
       <div className="flex flex-col gap-4 p-5">
         {/* Pipeline fields */}
-        <div className="grid grid-cols-1 gap-3 rounded-[12px] border border-border bg-white p-4 sm:grid-cols-3">
+        <div className={`grid grid-cols-1 gap-3 sm:grid-cols-3 ${section}`}>
           <Field label="Owner">
             {(id) => (
               <SelectInput
@@ -201,7 +217,7 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
               />
             )}
           </Field>
-          <Field label="Next follow-up" hint={followOverdue ? <span className="font-semibold text-danger">Overdue</span> : undefined}>
+          <Field label="Next follow-up" hint={followOverdue ? <span className="font-medium text-crm-red-fg">Overdue</span> : undefined}>
             {(id) => (
               <TextInput
                 id={id}
@@ -215,13 +231,13 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
         </div>
 
         {/* Move details */}
-        <section className="rounded-[12px] border border-border bg-white p-4">
+        <section className={section}>
           <div className="mb-3 flex items-center justify-between">
-            <h3 className="m-0 font-display text-sm font-semibold text-ink-800">Move details</h3>
+            <h3 className={sectionTitle}>Move details</h3>
             {canSell &&
               (form ? (
                 <div className="flex gap-2">
-                  <Btn size="sm" variant="ghost" onClick={() => setForm(null)}>
+                  <Btn size="sm" variant="secondary" onClick={() => setForm(null)}>
                     Cancel
                   </Btn>
                   <Btn
@@ -239,7 +255,7 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
               ) : (
                 <Btn
                   size="sm"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() =>
                     setForm({
                       name: lead.name,
@@ -276,14 +292,14 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
             </div>
           ) : (
             <dl className="m-0 grid grid-cols-1 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-2">
-              <Info label="Phone" value={<a href={telHref(lead.phone)} className="text-teal-500">{lead.phone}</a>} />
+              <Info label="Phone" value={<a href={telHref(lead.phone)} className="text-crm-accent-deep no-underline hover:underline">{lead.phone}</a>} />
               <Info label="Email" value={lead.email || "—"} />
               <Info label="Move date" value={shortDate(lead.moveDate)} />
               <Info label="Size" value={lead.bedrooms ?? "—"} />
               <Info
                 label="From"
                 value={
-                  <a href={mapsHref(lead.movingFrom)} target="_blank" rel="noreferrer" className="text-teal-500">
+                  <a href={mapsHref(lead.movingFrom)} target="_blank" rel="noreferrer" className="text-crm-accent-deep no-underline hover:underline">
                     {lead.movingFrom}
                   </a>
                 }
@@ -292,7 +308,7 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
                 label="To"
                 value={
                   lead.movingTo ? (
-                    <a href={mapsHref(lead.movingTo)} target="_blank" rel="noreferrer" className="text-teal-500">
+                    <a href={mapsHref(lead.movingTo)} target="_blank" rel="noreferrer" className="text-crm-accent-deep no-underline hover:underline">
                       {lead.movingTo}
                     </a>
                   ) : (
@@ -316,17 +332,18 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
         </section>
 
         {/* Crew assignment */}
-        <section className="rounded-[12px] border border-border bg-white p-4">
+        <section className={section}>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="m-0 font-display text-sm font-semibold text-ink-800">Crew &amp; sub-contractors</h3>
+            <h3 className={sectionTitle}>Crew &amp; sub-contractors</h3>
             {scheduling && can("operations") && (
               <Btn size="sm" variant="secondary" onClick={() => setJobDraft(draftFromLead(scheduling))}>
-                + Assign trucker / sub-contractor
+                <Icon name="plus" size={13} strokeWidth={2.5} />
+                Assign crew
               </Btn>
             )}
           </div>
           {lead.jobs.length === 0 ? (
-            <p className="m-0 text-sm text-ink-400">
+            <p className="m-0 text-[13px] text-crm-ink-600">
               {lead.status === "lost" ? "Lost leads can't be scheduled." : "No one assigned yet. Assigning crew schedules the job and books the lead."}
             </p>
           ) : (
@@ -340,14 +357,13 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
                     key={j._id}
                     type="button"
                     onClick={() => setJobDraft(draftFromJob(j))}
-                    className={`flex w-full items-center gap-3 rounded-sm border-[1.5px] px-3 py-2.5 text-left text-sm cursor-pointer hover:shadow-raised ${sl.card}`}
+                    className={`flex w-full items-center gap-3 rounded-lg border border-l-[3px] px-3 py-2.5 text-left text-sm cursor-pointer transition-shadow hover:shadow-crm-sm ${sl.card}`}
                   >
-                    <span className={`h-2.5 w-2.5 shrink-0 rounded-pill ${sl.dot}`} />
-                    <span className="min-w-0 flex-1">
+                                        <span className="min-w-0 flex-1">
                       <span className={`block font-semibold ${sl.text}`}>
                         {shortDate(j.date)} · {sl.label} {sl.window}
                       </span>
-                      <span className={`block truncate text-xs ${who.length ? "text-ink-800" : "font-semibold text-danger"}`}>
+                      <span className={`block truncate text-xs ${who.length ? "text-crm-ink-600" : "font-medium text-crm-red-fg"}`}>
                         {who.length ? who.join(", ") : "Unassigned — click to assign"}
                       </span>
                     </span>
@@ -361,14 +377,14 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
 
         {/* Quotations */}
         {lead.estimates.length > 0 && (
-          <section className="rounded-[12px] border border-border bg-white p-4">
-            <h3 className="m-0 mb-3 font-display text-sm font-semibold text-ink-800">Quotations</h3>
+          <section className={section}>
+            <h3 className={`${sectionTitle} mb-3`}>Quotations</h3>
             <div className="flex flex-col gap-2">
               {lead.estimates.map((e) => {
                 const s = estimateStatusMeta(e.status);
                 return (
-                  <Link key={e._id} href={`/crm/actions/${e._id}`} className="flex items-center justify-between rounded-sm border-[1.5px] border-border px-3 py-2 text-sm no-underline hover:bg-gray-50">
-                    <span className="font-semibold text-ink-800">Quotation Q-{e.number}</span>
+                  <Link key={e._id} href={`/crm/actions/${e._id}`} className="flex items-center justify-between rounded-lg border border-crm-border px-3 py-2 text-sm no-underline transition-colors hover:bg-crm-hover">
+                    <span className="font-medium text-crm-ink">Quotation Q-{e.number}</span>
                     <Chip className={s.chip}>{s.label}</Chip>
                   </Link>
                 );
@@ -378,19 +394,20 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
         )}
 
         {/* Activity */}
-        <section className="rounded-[12px] border border-border bg-white p-4">
-          <h3 className="m-0 mb-3 font-display text-sm font-semibold text-ink-800">Activity</h3>
+        <section className={section}>
+          <h3 className={`${sectionTitle} mb-3`}>Activity</h3>
           <div className="mb-2 flex flex-wrap gap-1">
             {(["note", "call", "sms", "email"] as ActivityKind[]).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKind(k)}
-                className={`rounded-pill border px-3 py-1 text-xs font-semibold capitalize cursor-pointer ${
-                  kind === k ? "border-teal-500 bg-teal-50 text-teal-600" : "border-border bg-white text-ink-600"
+                className={`inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium capitalize transition-colors cursor-pointer ${
+                  kind === k ? "border-transparent bg-crm-accent-tint text-crm-accent-deep" : "border-crm-border bg-crm-surface text-crm-ink-600 hover:text-crm-ink"
                 }`}
               >
-                {ACTIVITY_ICON[k]} {k === "sms" ? "SMS" : k}
+                <Icon name={ACTIVITY_ICON[k]} size={13} />
+                {k === "sms" ? "SMS" : k}
               </button>
             ))}
           </div>
@@ -408,7 +425,7 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
                     key={t.label}
                     type="button"
                     onClick={() => setBody(t.body)}
-                    className="rounded-pill bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-ink-600 hover:bg-gray-50 cursor-pointer"
+                    className="rounded-md bg-crm-fill px-2 py-1 text-[11px] font-medium text-crm-ink-600 transition-colors hover:bg-crm-fill-2 hover:text-crm-ink cursor-pointer"
                   >
                     {t.label}
                   </button>
@@ -416,14 +433,14 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
             </div>
             <div className="flex gap-2">
               {kind === "sms" && body && (
-                <a href={smsHref(lead.phone, body)} className="rounded-sm border border-border px-3 py-1.5 text-xs font-semibold text-ink-800 no-underline">
+                <a href={smsHref(lead.phone, body)} className={`${linkBtn} !h-8`}>
                   Open in SMS app
                 </a>
               )}
               {kind === "email" && body && lead.email && (
                 <a
                   href={`mailto:${lead.email}?subject=${encodeURIComponent("Your Movera move")}&body=${encodeURIComponent(body)}`}
-                  className="rounded-sm border border-border px-3 py-1.5 text-xs font-semibold text-ink-800 no-underline"
+                  className={`${linkBtn} !h-8`}
                 >
                   Open in mail
                 </a>
@@ -443,24 +460,26 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
             </div>
           </div>
 
-          <ol className="m-0 mt-5 list-none border-l-2 border-border p-0 pl-4">
+          <ol className="m-0 mt-5 list-none border-l border-crm-border p-0 pl-5">
             {lead.activities.map((a) => (
               <li key={a._id} className="relative mb-4 last:mb-0">
-                <span className="absolute -left-[25px] top-0 grid h-4 w-4 place-items-center rounded-pill bg-white text-[10px] text-ink-600 ring-2 ring-border">
-                  {ACTIVITY_ICON[a.kind]}
+                <span className="absolute -left-[31px] top-0 grid h-5 w-5 place-items-center rounded-full border border-crm-border bg-crm-surface text-crm-ink-600">
+                  <Icon name={ACTIVITY_ICON[a.kind] ?? "zap"} size={11} />
                 </span>
-                <div className="text-[11px] text-ink-400">
+                <div className="text-xs text-crm-ink-400">
                   {a.staffName} · {dateTime(a._creationTime)}
                 </div>
-                <div className={`whitespace-pre-wrap text-sm ${a.kind === "status" || a.kind === "system" ? "text-ink-600" : "text-ink-800"}`}>
+                <div className={`whitespace-pre-wrap text-sm ${a.kind === "status" || a.kind === "system" ? "text-crm-ink-600" : "text-crm-ink"}`}>
                   {a.body}
                 </div>
               </li>
             ))}
             <li className="relative">
-              <span className="absolute -left-[25px] top-0 grid h-4 w-4 place-items-center rounded-pill bg-white text-[10px] ring-2 ring-border">★</span>
-              <div className="text-[11px] text-ink-400">{dateTime(lead._creationTime)}</div>
-              <div className="text-sm text-ink-600">Lead received from {lead.source}{lead.estimatedValue ? ` · ${money(lead.estimatedValue)}` : ""}</div>
+              <span className="absolute -left-[31px] top-0 grid h-5 w-5 place-items-center rounded-full border border-crm-border bg-crm-surface text-crm-accent">
+                <Icon name="star" size={11} />
+              </span>
+              <div className="text-xs text-crm-ink-400">{dateTime(lead._creationTime)}</div>
+              <div className="text-sm text-crm-ink-600">Lead received from {lead.source}{lead.estimatedValue ? ` · ${money(lead.estimatedValue)}` : ""}</div>
             </li>
           </ol>
         </section>
@@ -472,32 +491,52 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
         title="Mark as Closed – Lost"
         footer={
           <>
-            <Btn variant="ghost" onClick={() => setLostOpen(false)}>
+            <Btn variant="secondary" onClick={() => setLostOpen(false)}>
               Cancel
             </Btn>
             <Btn
               variant="danger"
-              onClick={() =>
-                run(async () => {
-                  await updateStatus({ token, leadId, status: "lost", lostReason });
+              disabled={lostNote.trim().length < 5}
+              onClick={async () => {
+                setLostErr(null);
+                try {
+                  await updateStatus({ token, leadId, status: "lost", lostReason, lostNote });
                   setLostOpen(false);
-                })
-              }
+                  setLostNote("");
+                } catch (e) {
+                  setLostErr(errorText(e));
+                }
+              }}
             >
               Mark lost
             </Btn>
           </>
         }
       >
-        <Field label="Why was it lost?" hint="Tracked so you can see where deals slip.">
-          {(id) => (
-            <SelectInput id={id} value={lostReason} onChange={(e) => setLostReason(e.target.value)}>
-              {LOST_REASONS.map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </SelectInput>
-          )}
-        </Field>
+        <div className="flex flex-col gap-3">
+          <Field label="Why was it lost?" hint="Tracked so you can see where deals slip.">
+            {(id) => (
+              <SelectInput id={id} value={lostReason} onChange={(e) => setLostReason(e.target.value)}>
+                {LOST_REASONS.map((r) => (
+                  <option key={r}>{r}</option>
+                ))}
+              </SelectInput>
+            )}
+          </Field>
+          <Field label="What happened? (required)" hint="E.g. “Went with a competitor at $150/hr, said our call-out fee was the deal-breaker.” Shown on the lead and in team analytics.">
+            {(id) => (
+              <TextArea
+                id={id}
+                rows={4}
+                required
+                value={lostNote}
+                onChange={(e) => setLostNote(e.target.value)}
+                placeholder="Explain why the customer dropped / rejected us…"
+              />
+            )}
+          </Field>
+          {lostErr && <Notice>{lostErr}</Notice>}
+        </div>
       </Modal>
       <JobModal draft={jobDraft} onClose={() => setJobDraft(null)} />
     </div>
@@ -507,8 +546,8 @@ function LeadDetail({ leadId, onClose }: { leadId: Id<"quoteRequests">; onClose:
 function Info({ label, value, wide = false }: { label: string; value: React.ReactNode; wide?: boolean }) {
   return (
     <div className={wide ? "sm:col-span-2" : ""}>
-      <dt className="text-[11px] font-semibold uppercase tracking-wide text-ink-400">{label}</dt>
-      <dd className="m-0 whitespace-pre-wrap text-ink-800">{value}</dd>
+      <dt className="text-xs text-crm-ink-600">{label}</dt>
+      <dd className="m-0 whitespace-pre-wrap text-crm-ink">{value}</dd>
     </div>
   );
 }

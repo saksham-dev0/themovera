@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { melbourneDate, useMelbourneToday } from "@/lib/dates";
+import { checkPhoneValidity, normalizeAuPhone, PHONE_ERROR } from "@/lib/phone";
 
 /**
  * Submissions go over plain HTTP to the Convex /landing-quote endpoint rather
@@ -42,6 +43,11 @@ export function LandingQuoteForm({
       setError("Please choose today or a future date for your move.");
       return;
     }
+    const phone = normalizeAuPhone(String(formData.get("phone") ?? ""));
+    if (!phone) {
+      setError(PHONE_ERROR);
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -50,7 +56,7 @@ export function LandingQuoteForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: String(formData.get("name") ?? "").trim(),
-          phone: String(formData.get("phone") ?? "").trim(),
+          phone,
           email: String(formData.get("email") ?? "").trim(),
           moveDate,
           movingFrom: movingFrom.trim(),
@@ -114,9 +120,10 @@ export function LandingQuoteForm({
           type="tel"
           required
           inputMode="tel"
-          maxLength={14}
+          maxLength={20}
           placeholder="Your Phone Number"
           autoComplete="tel"
+          onChange={(e) => checkPhoneValidity(e.currentTarget)}
           className="w-full min-w-0 rounded-sm border-[1.5px] border-border bg-white px-3.5 py-2.5 font-sans text-[15px] text-ink-800 outline-none transition-shadow placeholder:text-ink-400 focus:border-teal-500 focus:shadow-[0_0_0_4px_rgba(44,95,138,0.15)]"
         />
         <input

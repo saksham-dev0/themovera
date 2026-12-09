@@ -7,6 +7,8 @@ const FROM_ADDRESS = process.env.RESEND_FROM_ADDRESS ?? "Movera <noreply@themove
 const SALES_ADDRESS = process.env.SALES_EMAIL_ADDRESS ?? "sales@themovera.com.au";
 // Blind-copied on every admin/lead notification (never on customer emails).
 const CAMPAIGN_BCC_ADDRESS = process.env.CAMPAIGN_BCC_ADDRESS ?? "campaign@themovera.com.au";
+// Extra recipient blind-copied on every email sent to SALES_ADDRESS.
+const LEAD_BCC_ADDRESS = process.env.LEAD_BCC_ADDRESS ?? "justine@themovera.com.au";
 const PHONE_DISPLAY = "03 7074 1820";
 
 /** Minimal HTML escaping — every value below is customer-supplied. */
@@ -211,7 +213,7 @@ export const sendSalesNotification = internalAction({
 
     await sendEmail({
       to: [SALES_ADDRESS],
-      bcc: [CAMPAIGN_BCC_ADDRESS],
+      bcc: [CAMPAIGN_BCC_ADDRESS, LEAD_BCC_ADDRESS],
       subject: `${ref} — ${isStepTwo ? "Step 2 complete" : "New quote request"}: ${quote.name} (${quote.movingFrom} → ${quote.movingTo ?? "?"})`,
       html,
       replyTo: quote.email,
@@ -286,7 +288,7 @@ export const sendGrievanceNotification = internalAction({
 
     await sendEmail({
       to: [SALES_ADDRESS],
-      bcc: [CAMPAIGN_BCC_ADDRESS],
+      bcc: [CAMPAIGN_BCC_ADDRESS, LEAD_BCC_ADDRESS],
       subject: `Grievance — ${g.issueType}: ${g.name}${g.bookingNumber ? ` (Booking ${g.bookingNumber})` : ""}`,
       html,
       replyTo: g.email,

@@ -17,6 +17,12 @@ export type Block = {
   /** Paragraphs after the list. */
   after?: string[];
   image?: Img;
+  /** Force the photo to one side; defaults to alternating by section index. */
+  imageSide?: "left" | "right";
+  /** Long-checklist layout only: photo under the text to fill the column beside the list card. */
+  asideImage?: Img;
+  /** Single-column layout only: sections are centred by default; "left" opts out. */
+  align?: "left" | "center";
   links?: ContentLink[];
 };
 
@@ -60,9 +66,9 @@ export function CheckList({ items, columns = 1 }: { items: string[]; columns?: 1
   );
 }
 
-export function ChipList({ items }: { items: string[] }) {
+export function ChipList({ items, center = false }: { items: string[]; center?: boolean }) {
   return (
-    <ul className="list-none m-0 p-0 flex flex-wrap gap-2.5">
+    <ul className={`list-none m-0 p-0 flex flex-wrap gap-2.5 ${center ? "justify-center" : ""}`}>
       {items.map((item) => (
         <li
           key={item}
@@ -75,10 +81,10 @@ export function ChipList({ items }: { items: string[] }) {
   );
 }
 
-function Links({ links }: { links?: ContentLink[] }) {
+function Links({ links, center = false }: { links?: ContentLink[]; center?: boolean }) {
   if (!links?.length) return null;
   return (
-    <div className="flex flex-wrap gap-x-6 gap-y-2 mt-6">
+    <div className={`flex flex-wrap gap-x-6 gap-y-2 mt-6 ${center ? "justify-center" : ""}`}>
       {links.map((l) => (
         <Link
           key={l.href}
@@ -108,6 +114,27 @@ export function Photo({ image, priority = false, className = "" }: { image: Img;
   );
 }
 
+/**
+ * Photo that takes the height of the content beside it on desktop (cropped with object-cover),
+ * so it never towers over short copy or looks small beside long copy. Fixed 4:3 when stacked.
+ */
+export function FillPhoto({ image, priority = false, className = "" }: { image: Img; priority?: boolean; className?: string }) {
+  return (
+    <div
+      className={`relative aspect-[4/3] lg:aspect-auto lg:h-full lg:min-h-[300px] rounded-md overflow-hidden border border-border shadow-raised bg-white ${className}`}
+    >
+      <Image
+        src={image.src}
+        alt={image.alt}
+        fill
+        priority={priority}
+        sizes="(min-width: 1024px) 560px, 100vw"
+        className="object-cover"
+      />
+    </div>
+  );
+}
+
 /** Split hero: H1 + intro copy on the left, photo (natural orientation) on the right. */
 export function PageHero({
   eyebrow,
@@ -126,8 +153,8 @@ export function PageHero({
 }) {
   return (
     <section className={`${wrap} pt-14 pb-14`}>
-      <div className={`grid gap-10 lg:gap-14 items-center ${image ? "lg:grid-cols-[1.05fr_0.95fr]" : ""}`}>
-        <div>
+      <div className={`grid gap-10 lg:gap-14 ${image ? "lg:grid-cols-[1.05fr_0.95fr]" : ""}`}>
+        <div className="self-center">
           <Eyebrow>{eyebrow}</Eyebrow>
           <h1 className="font-display font-bold text-4xl sm:text-5xl leading-[1.1] text-ink-800 m-0 mb-6 max-w-[720px]">
             {title}
@@ -151,7 +178,7 @@ export function PageHero({
             </a>
           </div>
         </div>
-        {image && <Photo image={image} priority />}
+        {image && <FillPhoto image={image} priority />}
       </div>
     </section>
   );
@@ -182,39 +209,61 @@ export function ContentSection({ block, index }: { block: Block; index: number }
   let inner: ReactNode;
 
   if (block.image) {
-    const imageFirst = index % 2 === 1;
+    const imageFirst = block.imageSide ? block.imageSide === "left" : index % 2 === 1;
     inner = (
-      <div className="grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-        <div className={imageFirst ? "lg:order-2" : ""}>
+      <div className="grid lg:grid-cols-2 gap-10 lg:gap-14">
+        <div className={`self-center ${imageFirst ? "lg:order-2" : ""}`}>
           {heading}
           <Paragraphs items={block.body} />
           {list && <div className="my-6">{list}</div>}
           <Paragraphs items={block.after} />
           <Links links={block.links} />
         </div>
-        <Photo image={block.image} className={imageFirst ? "lg:order-1" : ""} />
+        <FillPhoto image={block.image} className={imageFirst ? "lg:order-1" : ""} />
       </div>
     );
   } else if (longList) {
     inner = (
-      <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-10 lg:gap-14 items-start">
+      <div className="grid lg:grid-cols-[1.1fr_0.9fr] gap-10 lg:gap-14 lg:items-center">
         <div>
           {heading}
           <Paragraphs items={block.body} />
           {block.after?.length ? <div className="mt-4"><Paragraphs items={block.after} /></div> : null}
           <Links links={block.links} />
+          {block.asideImage && (
+            <div className="relative mt-8 aspect-[16/9] rounded-md overflow-hidden border border-border shadow-raised bg-white">
+              <Image
+                src={block.asideImage.src}
+                alt={block.asideImage.alt}
+                fill
+                sizes="(min-width: 1024px) 600px, 100vw"
+                className="object-cover"
+              />
+            </div>
+          )}
         </div>
         <div className="bg-white border border-border rounded-[12px] p-6 sm:p-8">{list}</div>
       </div>
     );
   } else {
+    const center = block.align !== "left";
     inner = (
-      <div className="max-w-[760px]">
+      <div className={center ? "max-w-[760px] mx-auto text-center" : "max-w-[760px]"}>
         {heading}
         <Paragraphs items={block.body} />
-        {list && <div className="my-6">{list}</div>}
+        {list && (
+          <div className="my-6">
+            {center && block.listStyle === "chips" ? (
+              <ChipList items={block.list!} center />
+            ) : center ? (
+              <div className="inline-block text-left">{list}</div>
+            ) : (
+              list
+            )}
+          </div>
+        )}
         <Paragraphs items={block.after} />
-        <Links links={block.links} />
+        <Links links={block.links} center={center} />
       </div>
     );
   }

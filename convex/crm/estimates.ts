@@ -12,7 +12,7 @@ import {
   estimateStorage,
 } from "../schema";
 import { num, requireStaff, requireStaffMutation, text } from "./session";
-import { setLeadStatus } from "./leads";
+import { markStatus, setLeadStatus } from "./leads";
 import { CALL_OUT_HOURS, DEFAULT_TERMS, MINIMUM_HOURS, computeQuote, standardHourlyRate, type EstimateData } from "./quoteMath";
 import { esc, sendEmail } from "../emails";
 
@@ -142,7 +142,7 @@ export const create = mutation({
 export const get = query({
   args: { token: v.string(), estimateId: v.id("estimates") },
   handler: async (ctx, args) => {
-    await requireStaff(ctx, args.token);
+    await requireStaff(ctx, args.token, ["sales"]);
     const e = await ctx.db.get("estimates", args.estimateId);
     if (!e) return null;
     const lead = await ctx.db.get("quoteRequests", e.leadId);
@@ -154,7 +154,7 @@ export const get = query({
 export const list = query({
   args: { token: v.string() },
   handler: async (ctx, args) => {
-    await requireStaff(ctx, args.token);
+    await requireStaff(ctx, args.token, ["sales"]);
     const rows = await ctx.db.query("estimates").order("desc").take(300);
     return rows.map((e) => {
       const t = computeQuote(e);
@@ -300,13 +300,30 @@ export const save = mutation({
 });
 
 export const setStatus = mutation({
-  args: { token: v.string(), estimateId: v.id("estimates"), status: estimateStatus },
+  args: {
+    token: v.string(),
+    estimateId: v.id("estimates"),
+    status: estimateStatus,
+    /** Required for "declined": why the customer rejected the quote. */
+    declineReason: v.optional(v.string()),
+    /** With "declined": also drop the lead (Closed – Lost) under this category. */
+    markLeadLost: v.optional(v.boolean()),
+    lostReason: v.optional(v.string()),
+  },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requireStaffMutation(ctx, args.token, ["sales"]);
     const e = await ctx.db.get("estimates", args.estimateId);
     if (!e) throw new ConvexError("Quotation not found.");
-    await ctx.db.patch("estimates", e._id, { status: args.status, updatedBy: me._id });
+    const declineReason = args.status === "declined" ? text(args.declineReason ?? "", 2000) : "";
+    if (args.status === "declined" && declineReason.length < 5) {
+      throw new ConvexError("Write why the customer declined the quote.");
+    }
+    await ctx.db.patch("estimates", e._id, {
+      status: args.status,
+      updatedBy: me._id,
+      declineReason: args.status === "declined" ? declineReason : undefined,
+    });
     const lead = await ctx.db.get("quoteRequests", e.leadId);
     if (!lead) return null;
     if (args.status === "accepted") {
@@ -322,8 +339,11 @@ export const setStatus = mutation({
         leadId: lead._id,
         staffId: me._id,
         kind: "system",
-        body: `Q-${e.number} declined by customer`,
+        body: `Q-${e.number} declined by customer — ${declineReason}`,
       });
+      if (args.markLeadLost && lead.crmStatus !== "booked") {
+        await markStatus(ctx, lead, "lost", me._id, args.lostReason || "Other", `Quote Q-${e.number} declined: ${declineReason}`);
+      }
     }
     return null;
   },

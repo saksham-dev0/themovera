@@ -1,4 +1,5 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { normalizeAuPhone, PHONE_ERROR } from "../lib/phone";
 import { internalQuery, mutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 
@@ -42,7 +43,14 @@ export const submit = mutation({
   },
   returns: v.id("grievances"),
   handler: async (ctx, args) => {
-    const grievanceId = await ctx.db.insert("grievances", args);
+    const phone = normalizeAuPhone(args.phone);
+    if (!phone) throw new ConvexError(PHONE_ERROR);
+    let altPhone: string | undefined;
+    if (args.altPhone?.trim()) {
+      altPhone = normalizeAuPhone(args.altPhone) ?? undefined;
+      if (!altPhone) throw new ConvexError(`Alternate phone: ${PHONE_ERROR}`);
+    }
+    const grievanceId = await ctx.db.insert("grievances", { ...args, phone, altPhone });
     await ctx.scheduler.runAfter(0, internal.emails.sendGrievanceNotification, { grievanceId });
     return grievanceId;
   },

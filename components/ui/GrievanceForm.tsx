@@ -8,6 +8,7 @@ import type { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input, Label, Select, Textarea } from "@/components/ui/Input";
+import { checkPhoneValidity, isValidAuPhone, PHONE_ERROR } from "@/lib/phone";
 
 const ISSUE_TYPES = [
   "Damage",
@@ -79,11 +80,21 @@ function GrievanceFormInner() {
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    const altPhoneValue = String(formData.get("altPhone") ?? "").trim();
+    if (!isValidAuPhone(String(formData.get("phone") ?? ""))) {
+      setError(PHONE_ERROR);
+      return;
+    }
+    if (altPhoneValue && !isValidAuPhone(altPhoneValue)) {
+      setError(`Alternate phone: ${PHONE_ERROR}`);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
-      const formData = new FormData(e.currentTarget);
-
       let attachmentStorageId: Id<"_storage"> | undefined;
       if (file) {
         const uploadUrl = await generateUploadUrl();
@@ -166,7 +177,10 @@ function GrievanceFormInner() {
               name="phone"
               type="tel"
               placeholder="Phone Number"
+              inputMode="tel"
+              autoComplete="tel"
               required
+              onChange={(e) => checkPhoneValidity(e.currentTarget)}
               className="bg-white"
             />
           </Field>
@@ -176,6 +190,8 @@ function GrievanceFormInner() {
               name="altPhone"
               type="tel"
               placeholder="Alternate Phone"
+              inputMode="tel"
+              onChange={(e) => checkPhoneValidity(e.currentTarget)}
               className="bg-white"
             />
           </Field>

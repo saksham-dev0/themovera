@@ -8,7 +8,7 @@ export const photos = {
   houseStreet: img("/house_removal2.png", 1024, 1024),
   furniture: img("/House_removalist.png", 1273, 832),
   office: img("/office_removal.png", 1024, 1024),
-  packing: img("/Packing.png", 1332, 908),
+  packing: img("/Packing.png", 1332, 780),
   packingWarehouse: img("/movera_storage.png", 1024, 1024),
   specialty: img("/special-move.png", 1148, 916),
   loading: img("/loading-unloading.png", 1418, 1066),

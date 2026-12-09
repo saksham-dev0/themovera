@@ -4,6 +4,7 @@ import type { MutationCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 import { activityKind, leadStatus } from "../schema";
 import { num, requireStaff, requireStaffMutation, text } from "./session";
+import { normalizeAuPhone, PHONE_ERROR } from "../../lib/phone";
 
 /** How many recent leads the pipeline loads at once. */
 const LEAD_WINDOW = 1000;
@@ -39,13 +40,15 @@ function leadRow(q: Doc<"quoteRequests">) {
     propertyType: q.stepTwo?.propertyType ?? null,
     statusChangedAt: q.statusChangedAt ?? q._creationTime,
     firstContactAt: q.firstContactAt ?? null,
+    lostReason: q.lostReason ?? null,
+    lostNote: q.lostNote ?? null,
   };
 }
 
 export const list = query({
   args: { token: v.string() },
   handler: async (ctx, args) => {
-    await requireStaff(ctx, args.token);
+    await requireStaff(ctx, args.token, ["sales"]);
     const rows = await ctx.db.query("quoteRequests").order("desc").take(LEAD_WINDOW);
     return rows.map(leadRow);
   },
@@ -55,7 +58,7 @@ export const list = query({
 export const get = query({
   args: { token: v.string(), leadId: v.id("quoteRequests") },
   handler: async (ctx, args) => {
-    await requireStaff(ctx, args.token);
+    await requireStaff(ctx, args.token, ["sales"]);
     const lead = await ctx.db.get("quoteRequests", args.leadId);
     if (!lead) return null;
 
@@ -83,14 +86,13 @@ export const get = query({
     return {
       ...leadRow(lead),
       stepTwo: lead.stepTwo ?? null,
-      lostReason: lead.lostReason ?? null,
       crmNotes: lead.crmNotes ?? "",
       activities: activities.map((a) => ({
         _id: a._id,
         _creationTime: a._creationTime,
         kind: a.kind,
         body: a.body,
-        staffName: a.staffId ? (staffName.get(a.staffId) ?? "Staff") : "System",
+        staffName: a.staffId ? (staffName.get(a.staffId) ?? "Former staff") : "System",
       })),
       estimates: estimates.map((e) => ({
         _id: e._id,
@@ -145,18 +147,45 @@ export const updateStatus = mutation({
     leadId: v.id("quoteRequests"),
     status: leadStatus,
     lostReason: v.optional(v.string()),
+    /** Required when dropping a lead: what actually happened, in the salesperson's words. */
+    lostNote: v.optional(v.string()),
   },
   returns: v.null(),
   handler: async (ctx, args) => {
     const me = await requireStaffMutation(ctx, args.token, ["sales"]);
     const lead = await ctx.db.get("quoteRequests", args.leadId);
     if (!lead) throw new ConvexError("Lead not found.");
-    const reason = args.status === "lost" ? text(args.lostReason ?? "", 300) : "";
-    if (args.status === "lost") await ctx.db.patch("quoteRequests", lead._id, { lostReason: reason });
-    await setLeadStatus(ctx, lead, args.status, me._id, reason);
+    await markStatus(ctx, lead, args.status, me._id, args.lostReason, args.lostNote);
     return null;
   },
 });
+
+/**
+ * Status change that enforces the lost-lead rule: a category and a written
+ * explanation are both required, and both are cleared if the lead reopens.
+ * Exported for the quote "declined" flow.
+ */
+export async function markStatus(
+  ctx: MutationCtx,
+  lead: Doc<"quoteRequests">,
+  status: Doc<"quoteRequests">["crmStatus"] & string,
+  staffId: Id<"staff">,
+  lostReason?: string,
+  lostNote?: string,
+) {
+  if (status === "lost") {
+    const reason = text(lostReason ?? "", 120);
+    const note = text(lostNote ?? "", 2000);
+    if (!reason) throw new ConvexError("Pick why the lead was lost.");
+    if (note.length < 5) throw new ConvexError("Write a short explanation of why the lead was dropped.");
+    await ctx.db.patch("quoteRequests", lead._id, { lostReason: reason, lostNote: note });
+    await setLeadStatus(ctx, lead, status, staffId, reason);
+    await logActivity(ctx, lead._id, staffId, "note", `Lost — ${reason}: ${note}`);
+    return;
+  }
+  if (lead.crmStatus === "lost") await ctx.db.patch("quoteRequests", lead._id, { lostReason: undefined, lostNote: undefined });
+  await setLeadStatus(ctx, lead, status, staffId);
+}
 
 export const update = mutation({
   args: {
@@ -184,6 +213,14 @@ export const update = mutation({
     const patch: Partial<Doc<"quoteRequests">> = {};
     for (const key of ["name", "phone", "email", "moveDate", "movingFrom", "movingTo"] as const) {
       if (p[key] !== undefined) patch[key] = text(p[key]!, 300);
+    }
+    // Only re-check a changed number, so older leads stay editable.
+    if (p.phone !== undefined && p.phone.trim() !== lead.phone) {
+      const phone = normalizeAuPhone(p.phone);
+      if (!phone) throw new ConvexError(PHONE_ERROR);
+      patch.phone = phone;
+    } else {
+      delete patch.phone;
     }
     if (p.crmNotes !== undefined) patch.crmNotes = text(p.crmNotes, 5000);
     if (p.ownerId !== undefined) {
@@ -241,6 +278,8 @@ export const create = mutation({
   handler: async (ctx, args) => {
     const me = await requireStaffMutation(ctx, args.token, ["sales"]);
     if (!args.name.trim() || !args.phone.trim()) throw new ConvexError("Name and phone are required.");
+    const phone = normalizeAuPhone(args.phone);
+    if (!phone) throw new ConvexError(PHONE_ERROR);
 
     const counter = await ctx.db
       .query("counters")
@@ -256,7 +295,7 @@ export const create = mutation({
 
     const id = await ctx.db.insert("quoteRequests", {
       name: text(args.name, 200),
-      phone: text(args.phone, 50),
+      phone,
       email: text(args.email, 200),
       moveDate: text(args.moveDate, 20),
       movingFrom: text(args.movingFrom, 300),

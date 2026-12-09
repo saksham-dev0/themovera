@@ -120,6 +120,7 @@ export const services: Service[] = [
       },
       {
         heading: "What Information Helps With a Local Moving Quote?",
+        asideImage: photos.loading("Movera crew checking items before a local move"),
         body: ["When requesting a quote, try to provide:"],
         list: [
           "Pickup suburb",
@@ -236,6 +237,8 @@ export const services: Service[] = [
           "Whether the move will happen in one stage or more than one",
         ],
         after: ["A clear order can make the relocation easier to manage at both locations."],
+        image: photos.team("Movera team planning the order of an office relocation"),
+        imageSide: "right",
       },
       {
         heading: "Packing Support for Office Relocations",
@@ -263,6 +266,7 @@ export const services: Service[] = [
           "Larger equipment",
           "Any fixed building access times",
         ],
+        asideImage: photos.loading("Office furniture loaded into a Movera truck for a commercial move"),
         after: [
           "The more accurate the information is, the easier it is to understand what the relocation will involve.",
         ],
@@ -363,6 +367,8 @@ export const services: Service[] = [
       },
       {
         heading: "Packing Support for Office Moves",
+        image: photos.office("Movera crew packing and moving office equipment"),
+        imageSide: "right",
         body: [
           "Packing and unpacking services can also be useful for office relocations.",
           "Businesses may need to organise files, stationery, small equipment, kitchen items and shared storage before the larger furniture is moved.",
@@ -397,6 +403,7 @@ export const services: Service[] = [
       },
       {
         heading: "What Information Helps Before Booking?",
+        asideImage: photos.loading("Movera crew checking packed items before transport"),
         body: ["When asking about packing services in Melbourne, it helps to share:"],
         list: [
           "Property type",
@@ -532,6 +539,7 @@ export const services: Service[] = [
       },
       {
         heading: "What Information Helps With a Furniture Moving Quote?",
+        asideImage: photos.house("Movera removalists carrying a sofa to the truck"),
         body: ["When asking about furniture removalists in Melbourne, provide:"],
         list: [
           "Pickup suburb",
@@ -785,7 +793,7 @@ export const services: Service[] = [
           "In that case, Movera can help with the physical loading or unloading while you manage the transport separately.",
           "This can be useful for smaller moves, rental moves, furniture-only jobs or situations where you have already arranged the vehicle.",
         ],
-        image: photos.fleet("Moving trucks parked ready for loading"),
+        image: photos.furniture("Movera removalists loading furniture into a customer's vehicle"),
       },
       {
         heading: "Access Can Change the Job",
@@ -808,6 +816,7 @@ export const services: Service[] = [
       },
       {
         heading: "What Information Should You Send?",
+        asideImage: photos.packingWarehouse("Movera team preparing boxes for loading"),
         body: [
           "For a loading or unloading job, Movera will need the basic details of the move.",
           "Useful information includes:",

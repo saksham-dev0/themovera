@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Icon } from "../icons";
 import { Btn, Field, NumberInput, Segmented, SelectInput, TextArea, TextInput } from "../ui";
 import {
   ACCESS_OPTIONS,
@@ -30,12 +31,12 @@ import {
 } from "@/convex/crm/quoteMath";
 
 export const STEPS = [
-  { id: "move", label: "Move info", icon: "①" },
-  { id: "inventory", label: "Inventory", icon: "②" },
-  { id: "materials", label: "Materials", icon: "③" },
-  { id: "labour", label: "Labour", icon: "④" },
-  { id: "storage", label: "Storage", icon: "⑤" },
-  { id: "quotation", label: "Quotation", icon: "⑥" },
+  { id: "move", label: "Move info" },
+  { id: "inventory", label: "Inventory" },
+  { id: "materials", label: "Materials" },
+  { id: "labour", label: "Labour" },
+  { id: "storage", label: "Storage" },
+  { id: "quotation", label: "Quotation" },
 ] as const;
 
 export type Section = keyof EstimateData;
@@ -48,8 +49,8 @@ export type StepProps = {
 function H({ children, sub }: { children: React.ReactNode; sub?: string }) {
   return (
     <div className="mb-3">
-      <h3 className="m-0 font-display text-base font-semibold text-ink-800">{children}</h3>
-      {sub && <p className="m-0 text-xs text-ink-400">{sub}</p>}
+      <h3 className="m-0 text-[15px] font-semibold text-crm-ink">{children}</h3>
+      {sub && <p className="m-0 mt-0.5 text-xs text-crm-ink-600">{sub}</p>}
     </div>
   );
 }
@@ -67,8 +68,8 @@ function AccessBlock({
 }) {
   const set = <K extends keyof MoveInfo["pickup"]>(k: K, v: MoveInfo["pickup"][K]) => onChange({ ...value, [k]: v });
   return (
-    <div className="rounded-md border border-border p-4">
-      <div className="mb-3 font-display text-sm font-semibold text-ink-800">{title}</div>
+    <div className="rounded-lg border border-crm-border p-4">
+      <div className="mb-3 text-sm font-semibold text-crm-ink">{title}</div>
       <div className="grid grid-cols-2 gap-3">
         <Field label="Address" className="col-span-2">
           {(id) => <TextInput id={id} value={value.address} onChange={(e) => set("address", e.target.value)} />}
@@ -133,20 +134,20 @@ export function MoveInfoStep({ data, change }: StepProps) {
           <Field label="Move date">{(id) => <TextInput id={id} type="date" value={m.moveDate} onChange={(e) => set("moveDate", e.target.value)} />}</Field>
         </div>
         <div className="mt-3">
-          <div className="mb-1 text-xs font-semibold text-ink-600">Arrival window</div>
+          <div className="mb-1 text-xs font-semibold text-crm-ink-600">Arrival window</div>
           <div className="flex flex-wrap gap-1.5">
             {TIME_SLOTS.map((s) => (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => set("timeSlot", s.id)}
-                className={`rounded-sm border-2 px-3 py-1.5 text-left cursor-pointer ${s.card} ${m.timeSlot === s.id ? "ring-2 ring-teal-500 ring-offset-2" : "opacity-70 hover:opacity-100"}`}
+                className={`rounded-lg border px-3 py-1.5 text-left cursor-pointer transition-all ${s.card} ${m.timeSlot === s.id ? "ring-2 ring-crm-accent ring-offset-1 ring-offset-crm-surface" : "opacity-70 hover:opacity-100"}`}
               >
-                <span className={`flex items-center gap-1.5 text-xs font-bold ${s.text}`}>
-                  <span className={`h-2 w-2 rounded-pill ${s.dot}`} />
+                <span className={`flex items-center gap-1.5 text-xs font-semibold ${s.text}`}>
+                  <span className={`h-2 w-2 rounded-[2px] ${s.dot}`} />
                   {s.label}
                 </span>
-                <span className="text-[11px] text-ink-600">{s.window}</span>
+                <span className="text-[11px] text-crm-ink-600">{s.window}</span>
               </button>
             ))}
           </div>
@@ -215,15 +216,17 @@ export function InventoryStep({ data, change }: StepProps) {
       <div>
         <H sub="Tap an item to add it. Tap again to add another.">Item library</H>
         {typicalKey && (
-          <Btn variant="outline" size="sm" className="mb-3" onClick={() => loadTypical(typicalKey)}>
-            ⚡ Load typical {typicalKey} inventory
+          <Btn variant="secondary" size="sm" className="mb-3" onClick={() => loadTypical(typicalKey)}>
+            <Icon name="zap" size={13} />
+            Load typical {typicalKey} inventory
           </Btn>
         )}
         {!typicalKey && (
           <div className="mb-3 flex flex-wrap gap-1">
             {Object.keys(TYPICAL_INVENTORY).map((k) => (
-              <Btn key={k} variant="outline" size="sm" onClick={() => loadTypical(k)}>
-                ⚡ Typical {k}
+              <Btn key={k} variant="secondary" size="sm" onClick={() => loadTypical(k)}>
+                <Icon name="zap" size={13} />
+                Typical {k}
               </Btn>
             ))}
           </div>
@@ -234,7 +237,7 @@ export function InventoryStep({ data, change }: StepProps) {
               key={r}
               type="button"
               onClick={() => setRoom(r)}
-              className={`rounded-pill border px-2.5 py-1 text-xs font-semibold cursor-pointer ${room === r ? "border-teal-500 bg-teal-50 text-teal-600" : "border-border bg-white text-ink-600"}`}
+              className={`h-7 rounded-lg border px-2.5 text-xs font-medium transition-colors cursor-pointer ${room === r ? "border-transparent bg-crm-accent-tint text-crm-accent-deep" : "border-crm-border bg-crm-surface text-crm-ink-600 hover:text-crm-ink"}`}
             >
               {r}
             </button>
@@ -248,22 +251,22 @@ export function InventoryStep({ data, change }: StepProps) {
                 key={it.name}
                 type="button"
                 onClick={() => add(room, it.name, it.m3)}
-                className={`relative rounded-sm border px-2.5 py-2 text-left text-xs cursor-pointer hover:border-teal-500 ${count ? "border-teal-200 bg-teal-50" : "border-border bg-white"}`}
+                className={`relative rounded-lg border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer hover:border-crm-accent ${count ? "border-crm-accent/30 bg-crm-accent-tint" : "border-crm-border bg-crm-surface"}`}
               >
-                <div className="font-semibold text-ink-800">{it.name}</div>
-                <div className="text-ink-400">{it.m3} m³</div>
-                {count > 0 && <span className="absolute right-1.5 top-1.5 rounded-pill bg-teal-500 px-1.5 text-[10px] font-bold text-white">{count}</span>}
+                <div className="font-medium text-crm-ink">{it.name}</div>
+                <div className="text-crm-ink-600">{it.m3} m³</div>
+                {count > 0 && <span className="absolute right-1.5 top-1.5 rounded-full bg-crm-accent px-1.5 text-[10px] font-semibold tabular-nums text-crm-on-accent">{count}</span>}
               </button>
             );
           })}
         </div>
-        <div className="mt-4 rounded-md border border-dashed border-border p-3">
-          <div className="mb-2 text-xs font-semibold text-ink-600">Custom item in “{room}”</div>
+        <div className="mt-4 rounded-lg border border-dashed border-crm-line p-3">
+          <div className="mb-2 text-xs font-semibold text-crm-ink-600">Custom item in “{room}”</div>
           <div className="flex gap-2">
             <TextInput placeholder="e.g. Marble statue" value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} />
             <NumberInput value={custom.m3} step={0.05} suffix="m³" onChange={(n) => setCustom({ ...custom, m3: n })} className="w-32 shrink-0" />
             <Btn
-              variant="outline"
+              variant="secondary"
               disabled={!custom.name.trim()}
               onClick={() => {
                 add(room, custom.name.trim(), custom.m3);
@@ -279,11 +282,11 @@ export function InventoryStep({ data, change }: StepProps) {
       <div>
         <H sub={`${items.reduce((s, i) => s + i.qty, 0)} items · ${volume} m³`}>Customer inventory</H>
         {items.length === 0 ? (
-          <div className="rounded-md border border-dashed border-border p-8 text-center text-sm text-ink-400">No items yet.</div>
+          <div className="rounded-lg border border-dashed border-crm-border p-8 text-center text-sm text-crm-ink-400">No items yet.</div>
         ) : (
-          <div className="overflow-hidden rounded-md border border-border">
+          <div className="overflow-hidden rounded-lg border border-crm-border">
             <table className="w-full border-collapse text-sm">
-              <thead className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-ink-400">
+              <thead className="bg-crm-hover text-left text-xs text-crm-ink-600">
                 <tr>
                   <th className="px-3 py-2">Item</th>
                   <th className="px-2 py-2 w-28">Qty</th>
@@ -317,21 +320,21 @@ function RoomRows({ room, items, setItem }: { room: string; items: InventoryItem
   const vol = rows.reduce((s, { it }) => s + it.qty * it.cubicMetres, 0);
   return (
     <>
-      <tr className="bg-gray-50/60">
-        <td colSpan={5} className="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide text-ink-600">
-          {room} <span className="font-normal text-ink-400">· {Math.round(vol * 100) / 100} m³</span>
+      <tr className="bg-crm-ground/60">
+        <td colSpan={5} className="px-3 py-1.5 text-xs font-medium text-crm-ink-600">
+          {room} <span className="font-normal text-crm-ink-400">· {Math.round(vol * 100) / 100} m³</span>
         </td>
       </tr>
       {rows.map(({ it, idx }) => (
-        <tr key={`${it.room}-${it.name}`} className="border-t border-border">
-          <td className="px-3 py-1.5 text-ink-800">{it.name}</td>
+        <tr key={`${it.room}-${it.name}`} className="border-t border-crm-fill">
+          <td className="px-3 py-1.5 text-crm-ink">{it.name}</td>
           <td className="px-2 py-1.5">
             <div className="flex items-center gap-1">
-              <button type="button" className="h-6 w-6 rounded-sm border border-border cursor-pointer" onClick={() => setItem(idx, { qty: it.qty - 1 })} aria-label="Less">
+              <button type="button" className="h-6 w-6 rounded-md border border-crm-border text-crm-ink transition-colors hover:bg-crm-fill cursor-pointer" onClick={() => setItem(idx, { qty: it.qty - 1 })} aria-label="Less">
                 −
               </button>
               <span className="w-7 text-center tabular-nums">{it.qty}</span>
-              <button type="button" className="h-6 w-6 rounded-sm border border-border cursor-pointer" onClick={() => setItem(idx, { qty: it.qty + 1 })} aria-label="More">
+              <button type="button" className="h-6 w-6 rounded-md border border-crm-border text-crm-ink transition-colors hover:bg-crm-fill cursor-pointer" onClick={() => setItem(idx, { qty: it.qty + 1 })} aria-label="More">
                 +
               </button>
             </div>
@@ -340,10 +343,10 @@ function RoomRows({ room, items, setItem }: { room: string; items: InventoryItem
             <NumberInput value={it.cubicMetres} step={0.05} onChange={(n) => setItem(idx, { cubicMetres: n })} />
           </td>
           <td className="px-2 py-1.5 text-center">
-            <input type="checkbox" className="accent-teal-500" checked={it.special} onChange={(e) => setItem(idx, { special: e.target.checked })} aria-label="Special handling" />
+            <input type="checkbox" className="accent-crm-accent" checked={it.special} onChange={(e) => setItem(idx, { special: e.target.checked })} aria-label="Special handling" />
           </td>
           <td className="pr-2 text-right">
-            <button type="button" onClick={() => setItem(idx, { qty: 0 })} className="text-ink-400 hover:text-danger cursor-pointer" aria-label="Remove">
+            <button type="button" onClick={() => setItem(idx, { qty: 0 })} className="text-crm-ink-400 hover:text-crm-red cursor-pointer" aria-label="Remove">
               ×
             </button>
           </td>
@@ -387,23 +390,23 @@ function LinesEditor({
             key={p.name}
             type="button"
             onClick={() => add(p.name, p.unitPrice)}
-            className="rounded-pill border border-border bg-white px-2.5 py-1 text-xs font-semibold text-ink-600 hover:border-teal-500 cursor-pointer"
+            className="h-7 rounded-lg border border-crm-border bg-crm-surface px-2.5 text-xs font-medium text-crm-ink-600 transition-colors hover:border-crm-accent hover:text-crm-ink cursor-pointer"
           >
-            + {p.name} <span className="text-ink-400">{money(p.unitPrice, true)}</span>
+            + {p.name} <span className="text-crm-ink-400">{money(p.unitPrice, true)}</span>
           </button>
         ))}
         <button
           type="button"
           onClick={() => onChange([...lines, { name: "", qty: 1, unitPrice: 0 }])}
-          className="rounded-pill border border-dashed border-ink-400 px-2.5 py-1 text-xs font-semibold text-ink-600 cursor-pointer"
+          className="h-7 rounded-lg border border-dashed border-crm-line px-2.5 text-xs font-medium text-crm-ink-600 transition-colors hover:text-crm-ink cursor-pointer"
         >
           + {addLabel}
         </button>
       </div>
       {lines.length > 0 && (
-        <div className="overflow-hidden rounded-md border border-border">
+        <div className="overflow-hidden rounded-lg border border-crm-border">
           <table className="w-full border-collapse text-sm">
-            <thead className="bg-gray-50 text-left text-[11px] uppercase tracking-wide text-ink-400">
+            <thead className="bg-crm-hover text-left text-xs text-crm-ink-600">
               <tr>
                 <th className="px-3 py-2">Item</th>
                 <th className="w-24 px-2 py-2">Qty</th>
@@ -414,7 +417,7 @@ function LinesEditor({
             </thead>
             <tbody>
               {lines.map((l, i) => (
-                <tr key={i} className="border-t border-border">
+                <tr key={i} className="border-t border-crm-fill">
                   <td className="px-2 py-1.5">
                     <TextInput value={l.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="Description" />
                   </td>
@@ -426,7 +429,7 @@ function LinesEditor({
                   </td>
                   <td className="px-2 py-1.5 text-right tabular-nums">{money(l.qty * l.unitPrice, true)}</td>
                   <td className="pr-2 text-right">
-                    <button type="button" onClick={() => onChange(lines.filter((_, j) => j !== i))} className="text-ink-400 hover:text-danger cursor-pointer" aria-label="Remove">
+                    <button type="button" onClick={() => onChange(lines.filter((_, j) => j !== i))} className="text-crm-ink-400 hover:text-crm-red cursor-pointer" aria-label="Remove">
                       ×
                     </button>
                   </td>
@@ -434,7 +437,7 @@ function LinesEditor({
               ))}
             </tbody>
             <tfoot>
-              <tr className="border-t-2 border-ink-800 font-semibold">
+              <tr className="border-t border-crm-ink font-semibold">
                 <td colSpan={3} className="px-3 py-2 text-right">
                   Subtotal
                 </td>
@@ -479,8 +482,8 @@ export function MaterialsStep({ data, change }: StepProps) {
     <div>
       <H sub="Boxes, tape, wrap and bags supplied to the customer.">Packing materials</H>
       {suggestion.length > 0 && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-teal-200 bg-teal-50 px-4 py-3 text-sm">
-          <span className="text-teal-600">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-crm-accent/25 bg-crm-accent-tint px-4 py-3 text-sm">
+          <span className="text-crm-accent-deep">
             From the inventory: {suggestion.map((s) => `${s.qty}× ${s.name}`).join(", ")}
           </span>
           <Btn size="sm" onClick={() => change("materials", suggestion)}>
@@ -508,14 +511,14 @@ export function LabourStep({ data, change }: StepProps) {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="rounded-md border border-teal-200 bg-teal-50 p-4">
+      <div className="rounded-lg border border-crm-accent/25 bg-crm-accent-tint p-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="text-xs font-semibold uppercase tracking-wide text-teal-600">Recommended from {volume} m³ inventory</div>
-            <div className="mt-1 font-display text-lg font-bold text-ink-800">
+            <div className="text-xs font-medium text-crm-accent-deep">Recommended from {volume} m³ inventory</div>
+            <div className="mt-1 text-lg font-semibold text-crm-ink">
               {s.crewSize} removalists · {s.trucks} × {s.truckSize} truck · {s.estimatedHours} hrs @ {money(s.hourlyRate)}/hr
             </div>
-            <div className="mt-1 text-xs text-ink-600">
+            <div className="mt-1 text-xs text-crm-ink-600">
               Load/unload {s.workHours} h (access factor ×{s.factor}) + drive {s.driveHours} h + stops {s.stopHours} h · rounded to ¼ hr, minimum 2 h
             </div>
           </div>
@@ -536,7 +539,7 @@ export function LabourStep({ data, change }: StepProps) {
             Apply recommendation
           </Btn>
         </div>
-        {volume === 0 && <div className="mt-2 text-xs text-amber-800">Add inventory in step ② for an accurate recommendation.</div>}
+        {volume === 0 && <div className="mt-2 text-xs text-crm-amber-fg">Add inventory in step 2 for an accurate recommendation.</div>}
       </div>
 
       <div>
@@ -559,7 +562,7 @@ export function LabourStep({ data, change }: StepProps) {
             label="Hourly rate"
             hint={
               l.hourlyRate !== rateCard ? (
-                <button type="button" className="text-teal-500 underline cursor-pointer" onClick={() => set("hourlyRate", rateCard)}>
+                <button type="button" className="text-crm-accent underline cursor-pointer" onClick={() => set("hourlyRate", rateCard)}>
                   Rate card: {money(rateCard)}/hr — use
                 </button>
               ) : (
@@ -612,8 +615,8 @@ export function StorageStep({ data, change }: StepProps) {
   return (
     <div>
       <H sub="Short or long-term storage between pickup and delivery.">Storage</H>
-      <label className="mb-4 flex w-fit items-center gap-3 rounded-[12px] border border-border bg-white px-4 py-3 text-sm font-semibold cursor-pointer">
-        <input type="checkbox" className="accent-teal-500" checked={s.required} onChange={(e) => set("required", e.target.checked)} />
+      <label className="mb-4 flex w-fit items-center gap-3 rounded-lg border border-crm-border bg-crm-surface px-4 py-3 text-sm font-medium text-crm-ink cursor-pointer">
+        <input type="checkbox" className="accent-crm-accent" checked={s.required} onChange={(e) => set("required", e.target.checked)} />
         Customer needs storage
       </label>
       {s.required ? (
@@ -624,13 +627,13 @@ export function StorageStep({ data, change }: StepProps) {
             <Field label="Rate per unit">{(id) => <NumberInput id={id} prefix="$" suffix="/wk" value={s.weeklyRate} onChange={(n) => set("weeklyRate", n)} />}</Field>
             <Field label="Handling / in-out fee">{(id) => <NumberInput id={id} prefix="$" value={s.handlingFee} onChange={(n) => set("handlingFee", n)} />}</Field>
           </div>
-          <div className="mt-4 text-sm text-ink-600">
+          <div className="mt-4 text-sm text-crm-ink-600">
             {s.units} unit × {s.weeks} weeks × {money(s.weeklyRate)} + {money(s.handlingFee)} handling ={" "}
-            <span className="font-display text-lg font-bold text-ink-800">{money(storageTotal(s), true)}</span>
+            <span className="text-lg font-semibold text-crm-ink">{money(storageTotal(s), true)}</span>
           </div>
         </>
       ) : (
-        <div className="text-sm text-ink-400">No storage on this quote. Skip to the quotation.</div>
+        <div className="text-sm text-crm-ink-400">No storage on this quote. Skip to the quotation.</div>
       )}
     </div>
   );
@@ -712,7 +715,7 @@ export function QuotationStep({ data, change }: StepProps) {
         <Field label="Deposit">{(id) => <NumberInput id={id} value={q.depositPercent} suffix="%" onChange={(n) => setQ("depositPercent", n)} />}</Field>
         <Field label="Valid for">{(id) => <NumberInput id={id} value={q.validDays} suffix="days" onChange={(n) => setQ("validDays", n)} />}</Field>
         <label className="flex items-end gap-2 pb-2 text-sm font-semibold">
-          <input type="checkbox" className="accent-teal-500" checked={q.includeGst} onChange={(e) => setQ("includeGst", e.target.checked)} /> Add GST (10%)
+          <input type="checkbox" className="accent-crm-accent" checked={q.includeGst} onChange={(e) => setQ("includeGst", e.target.checked)} /> Add GST (10%)
         </label>
       </div>
 

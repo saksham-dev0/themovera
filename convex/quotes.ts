@@ -1,4 +1,5 @@
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
+import { normalizeAuPhone, PHONE_ERROR } from "../lib/phone";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import { internal } from "./_generated/api";
 import { stepTwoDetails } from "./schema";
@@ -14,7 +15,9 @@ export const submit = mutation({
   },
   returns: v.id("quoteRequests"),
   handler: async (ctx, args) => {
-    return await ctx.db.insert("quoteRequests", args);
+    const phone = normalizeAuPhone(args.phone);
+    if (!phone) throw new ConvexError(PHONE_ERROR);
+    return await ctx.db.insert("quoteRequests", { ...args, phone });
   },
 });
 
