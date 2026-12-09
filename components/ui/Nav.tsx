@@ -95,12 +95,12 @@ export function Nav() {
             ))}
           </nav>
           <div className="ml-auto flex items-center gap-3">
-            <Link
-              href="/contact"
+            <a
+              href="tel:0370741820"
               className="font-display font-semibold text-xs tracking-wide text-white bg-transparent border-2 border-sage-500 hover:bg-sage-500/15 rounded-sm px-4.5 py-2.5 cursor-pointer whitespace-nowrap no-underline"
             >
               CALL NOW
-            </Link>
+            </a>
             <button
               className="lg:hidden flex flex-col justify-center gap-1.5 w-9 h-9 shrink-0 bg-transparent border-0 cursor-pointer"
               aria-label="Toggle menu"

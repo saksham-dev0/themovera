@@ -21,7 +21,6 @@ const columns = [
       { label: "Pricing", href: "/pricing" },
       { label: "FAQ", href: "/faq" },
       { label: "Moving Guides", href: "/guides" },
-      { label: "Meet the Team", href: "#" },
       { label: "Careers", href: "/careers" },
     ],
   },
@@ -29,8 +28,6 @@ const columns = [
 
 const locations = [
   { city: "Head Office", address: ["Suite 1208/530 Little Collins Street,", "Melbourne VIC 3000"] },
-  { city: "Melbourne CBD & Inner", address: ["Servicing Fitzroy, Richmond,", "South Yarra & Carlton"] },
-  { city: "Eastern & Northern Suburbs", address: ["Servicing Box Hill, Doncaster,", "Preston & Reservoir"] },
 ];
 
 export function CTABand() {
@@ -48,9 +45,12 @@ export function CTABand() {
         >
           Get a Quote ›
         </Link>
-        <button className="font-display font-semibold text-[15px] text-white bg-clay-500 hover:bg-clay-600 rounded-sm px-[26px] py-3.5 cursor-pointer">
+        <a
+          href="tel:0370741820"
+          className="font-display font-semibold text-[15px] text-white no-underline bg-clay-500 hover:bg-clay-600 rounded-sm px-[26px] py-3.5 cursor-pointer"
+        >
           Call 03 7074 1820
-        </button>
+        </a>
       </div>
     </div>
   );
@@ -65,12 +65,13 @@ export function Footer() {
             <Image src="/Logo.png" alt="Movera" fill className="object-contain p-1" />
           </div>
           <div className="text-right">
-            <div className="font-display font-bold text-2xl text-white mb-2">☎ 03 7074 1820</div>
+            <a href="tel:0370741820" className="block font-display font-bold text-2xl text-white no-underline hover:text-teal-500 mb-2">
+              ☎ 03 7074 1820
+            </a>
             <div className="flex gap-6 text-sm text-white/80">
               <a href="/feedback" className="hover:text-teal-500">Give Feedback</a>
               <a href="/grievances" className="hover:text-teal-500">Share Your Grievance</a>
               <a href="#" className="hover:text-teal-500">Contact Us</a>
-              <a href="#" className="hover:text-teal-500">Meet the Team</a>
             </div>
           </div>
         </div>

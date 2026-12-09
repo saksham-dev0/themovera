@@ -96,6 +96,21 @@ const sections: Section[] = [
   },
 ];
 
+const PHONE = "03 7074 1820";
+
+/** Renders the phone number inside policy copy as a tappable tel: link. */
+function linkPhone(text: string) {
+  const [before, after] = text.split(PHONE);
+  if (after === undefined) return text;
+  return (
+    <>
+      {before}
+      <a href="tel:0370741820" className="text-teal-500 font-semibold no-underline">{PHONE}</a>
+      {after}
+    </>
+  );
+}
+
 export default function ReturnsRefundsPage() {
   return (
     <div className="bg-gray-50 font-sans text-ink-600">
@@ -123,7 +138,7 @@ export default function ReturnsRefundsPage() {
               <h2 className="font-display font-bold text-2xl text-ink-800 m-0 mb-4">
                 {s.num}. {s.title}
               </h2>
-              {s.intro && <p className="text-[15px] leading-[1.75] mb-6 text-ink-600">{s.intro}</p>}
+              {s.intro && <p className="text-[15px] leading-[1.75] mb-6 text-ink-600">{linkPhone(s.intro)}</p>}
               {s.clauses && (
                 <div className="grid gap-6">
                   {s.clauses.map((c) => (

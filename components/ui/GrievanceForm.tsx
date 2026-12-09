@@ -146,7 +146,8 @@ function GrievanceFormInner() {
           We&apos;ve received your grievance
         </div>
         <p className="m-0 text-sm text-ink-400 leading-[1.6]">
-          A coordinator will review the details and get back to you. If it&apos;s urgent, call 03 7074 1820.
+          A coordinator will review the details and get back to you. If it&apos;s urgent, call{" "}
+          <a href="tel:0370741820" className="text-teal-500 font-semibold no-underline">03 7074 1820</a>.
         </p>
       </Card>
     );
