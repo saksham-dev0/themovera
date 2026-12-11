@@ -22,10 +22,11 @@ export const leadStatus = v.union(
   v.literal("follow_up"),
   v.literal("scheduled"), // survey / call-back / move scheduled with customer
   v.literal("booked"), // closed — won
+  v.literal("completed"), // job done and the invoice paid
   v.literal("lost"), // closed — lost
 );
 
-export const staffRole = v.union(v.literal("admin"), v.literal("sales"), v.literal("operations"));
+export const staffRole = v.union(v.literal("admin"), v.literal("sales"), v.literal("operations"), v.literal("accounts"));
 
 export const activityKind = v.union(
   v.literal("note"),
@@ -197,6 +198,88 @@ export const payoutDeduction = v.object({
   amount: v.number(),
 });
 
+// ─────────────────────────── Sales quotations ───────────────────────────
+// Mirrors the QuoteDraft type in lib/quote.ts.
+
+export const quotationStatus = v.union(v.literal("draft"), v.literal("ready"));
+
+const labourLine = v.object({ name: v.string(), rate: v.number(), hours: v.number(), useTimesheet: v.boolean() });
+const adjustment = v.object({ kind: v.string(), note: v.string(), amount: v.number(), person: v.optional(v.string()) });
+export const invoiceDraft = v.object({
+  timesheet: v.object({ startTime: v.string(), jobHours: v.number(), breakMinutes: v.number(), callOutHours: v.number(), minHours: v.number() }),
+  client: v.object({
+    labour: v.array(labourLine),
+    items: v.array(v.object({ label: v.string(), amount: v.number() })),
+    additions: v.array(adjustment),
+    deductions: v.array(adjustment),
+    platformFeePercent: v.number(),
+    depositPaid: v.number(),
+    notes: v.string(),
+  }),
+  crew: v.object({
+    labour: v.array(labourLine),
+    additions: v.array(adjustment),
+    deductions: v.array(adjustment),
+    notes: v.string(),
+  }),
+});
+
+export const quotationDraft = v.object({
+  move: v.object({
+    customerName: v.string(),
+    phone: v.string(),
+    email: v.string(),
+    moveDate: v.string(),
+    movingFrom: v.string(),
+    movingTo: v.string(),
+    arrivalWindow: v.string(),
+    propertyType: v.string(),
+    bedrooms: v.string(),
+    pickupAccess: v.string(),
+    dropoffAccess: v.string(),
+    preferredTime: v.string(),
+    packingHelp: v.string(),
+    notes: v.string(),
+  }),
+  extraStops: v.array(v.object({ suburb: v.string(), price: v.number() })), // capped server-side
+  inventory: v.array(v.object({ room: v.string(), item: v.string(), qty: v.number() })),
+  specialItems: v.array(v.object({ item: v.string(), qty: v.number(), price: v.number() })),
+  otherItems: v.array(v.object({ item: v.string(), qty: v.number(), price: v.number() })),
+  labour: v.object({
+    crew: v.number(),
+    driverIncluded: v.boolean(),
+    truckSize: v.string(),
+    trucks: v.number(),
+    pricing: v.union(v.literal("hourly"), v.literal("fixed")),
+    hourlyRate: v.number(),
+    hours: v.number(), // estimated job hours
+    callOutHours: v.number(), // depot travel, billed at the hourly rate
+    minHours: v.number(), // job + call-out is charged at least this
+    fixedPrice: v.number(),
+    packing: v.boolean(), // full packing service, charged separately
+    packingHours: v.number(),
+    packingRate: v.number(),
+    stairsFee: v.number(),
+    heavyItemFee: v.number(),
+  }),
+  storage: v.object({
+    required: v.boolean(),
+    size: v.string(),
+    weeks: v.number(),
+    weeklyRate: v.number(),
+    handlingFee: v.number(),
+  }),
+  final: v.object({
+    basePrice: v.number(),
+    discount: v.number(),
+    platformFeePercent: v.number(), // % added on top of the price after discount
+    deposit: v.number(), // paid before movers are sent out
+    validDays: v.number(),
+    notes: v.string(),
+  }),
+});
+
+
 export default defineSchema({
   feedback: defineTable({
     name: v.string(),
@@ -271,6 +354,8 @@ export default defineSchema({
     statusChangedAt: v.optional(v.number()),
     firstContactAt: v.optional(v.number()),
     crmNotes: v.optional(v.string()),
+    /** Set when a staff member keyed the lead in from the CRM (not the website). */
+    createdById: v.optional(v.id("staff")),
   })
     .index("by_reference", ["reference"])
     .index("by_token", ["stepTwoToken"])
@@ -291,6 +376,10 @@ export default defineSchema({
     commissionRate: v.optional(v.number()),
     failedLogins: v.optional(v.number()),
     lockedUntil: v.optional(v.number()),
+    lastLoginAt: v.optional(v.number()),
+    createdAt: v.optional(v.number()),
+    /** Last time the welcome (sign-in) email went out. */
+    welcomedAt: v.optional(v.number()),
   }).index("by_email", ["email"]),
 
   /** Login sessions. The token is a 256-bit random string held by the browser. */
@@ -444,6 +533,114 @@ export default defineSchema({
     .index("by_status", ["status"]),
 
   /** Named atomic counters. Currently just the sales reference sequence. */
+  /** Sales quotes built in the CRM's 5-step quote wizard. */
+  quotations: defineTable({
+    leadId: v.id("quoteRequests"),
+    number: v.number(),
+    status: quotationStatus,
+    draft: quotationDraft,
+    /** Recomputed on the server from `draft` on every save (lib/quote.ts). */
+    total: v.number(),
+    createdBy: v.id("staff"),
+    updatedBy: v.id("staff"),
+    updatedAt: v.number(),
+    /** Last time the PDF was emailed to the customer, and to whom. */
+    sentAt: v.optional(v.number()),
+    sentTo: v.optional(v.string()),
+    sentBy: v.optional(v.id("staff")),
+    /** Deposit received (Follow-ups → "Mark as paid"). Unset while unpaid. */
+    depositPaidAt: v.optional(v.number()),
+    depositPaidAmount: v.optional(v.number()),
+    depositPaidMethod: v.optional(v.string()),
+    depositPaidBy: v.optional(v.id("staff")),
+    /** Operations schedule for the booked job (Jobs → Schedule). */
+    schedule: v.optional(
+      v.object({
+        date: v.string(), // YYYY-MM-DD
+        arrivalWindow: v.string(),
+        crew: v.array(v.string()), // names: picked from the Crews roster or typed in
+        trucks: v.array(v.string()), // names/regos until fleet is its own records
+        notes: v.string(),
+        scheduledBy: v.id("staff"),
+        scheduledAt: v.number(),
+      }),
+    ),
+  })
+    .index("by_leadId", ["leadId"])
+    .index("by_status_and_depositPaidAt", ["status", "depositPaidAt"])
+    .index("by_depositPaidAt", ["depositPaidAt"]),
+
+  /** Operations invoice for a scheduled job (Operations → Invoice). One per quote. */
+  /** One payment to one crew member or sub-contractor for one job. */
+  crewPayouts: defineTable({
+    quoteId: v.id("quotations"),
+    invoiceId: v.id("jobInvoices"),
+    /** Labour line name on the invoice's crew charges. */
+    payee: v.string(),
+    amount: v.number(),
+    method: v.string(),
+    note: v.string(),
+    paidAt: v.number(),
+    paidBy: v.id("staff"),
+  })
+    .index("by_quoteId", ["quoteId"])
+    .index("by_payee", ["payee"])
+    .index("by_paidAt", ["paidAt"]),
+
+  jobInvoices: defineTable({
+    quoteId: v.id("quotations"),
+    number: v.number(),
+    status: v.union(v.literal("draft"), v.literal("final")),
+    draft: invoiceDraft,
+    /** Recomputed on the server from `draft` on every save (lib/invoice.ts). */
+    clientTotal: v.number(),
+    crewTotal: v.number(),
+    createdBy: v.id("staff"),
+    updatedBy: v.id("staff"),
+    updatedAt: v.number(),
+    /** Last time the PDF was emailed to the customer, and to whom. */
+    sentAt: v.optional(v.number()),
+    sentTo: v.optional(v.string()),
+    sentBy: v.optional(v.id("staff")),
+    /** Customer paid the invoice: the job is completed. */
+    paidAt: v.optional(v.number()),
+    paidAmount: v.optional(v.number()),
+    paidMethod: v.optional(v.string()),
+    paidBy: v.optional(v.id("staff")),
+    /** Set once every person on the job has been paid (see crewPayouts). */
+    crewPaidAt: v.optional(v.number()),
+  })
+    .index("by_quoteId", ["quoteId"])
+    .index("by_paidAt", ["paidAt"])
+    .index("by_status_and_paidAt", ["status", "paidAt"])
+    .index("by_crewPaidAt", ["crewPaidAt"])
+    .index("by_status_and_crewPaidAt", ["status", "crewPaidAt"]),
+
+  /** Operations roster (Crews page): own crew members and sub-contractors. */
+  crewMembers: defineTable({
+    kind: v.union(v.literal("crew"), v.literal("subcontractor")),
+    name: v.string(), // person (crew) or main contact (sub-contractor)
+    phone: v.string(),
+    email: v.string(),
+    // Crew
+    role: v.string(), // see CREW_ROLES
+    employment: v.string(), // see EMPLOYMENT_TYPES
+    licence: v.string(), // see LICENCE_CLASSES
+    // Sub-contractor
+    businessName: v.string(),
+    abn: v.string(),
+    teamSize: v.number(), // people they supply on a job
+    ownTruck: v.boolean(),
+    truckDetails: v.string(),
+    insuranceExpiry: v.string(), // YYYY-MM-DD, public liability
+    // Both
+    hourlyRate: v.number(),
+    notes: v.string(),
+    active: v.boolean(),
+    createdBy: v.id("staff"),
+    updatedAt: v.number(),
+  }).index("by_kind", ["kind"]),
+
   counters: defineTable({
     name: v.string(),
     value: v.number(),

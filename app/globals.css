@@ -106,6 +106,15 @@
   --color-crm-red: oklch(0.577 0.245 27.3);
   --color-crm-red-bg: oklch(0.96 0.03 25);
   --color-crm-red-fg: oklch(0.52 0.2 27);
+  --color-crm-blue: oklch(0.616 0.185 261.2);
+  --color-crm-blue-bg: oklch(0.947 0.025 263.3);
+  --color-crm-blue-fg: oklch(0.373 0.124 261.7);
+  --color-crm-violet: oklch(0.678 0.183 295.7);
+  --color-crm-violet-bg: oklch(0.959 0.024 304.5);
+  --color-crm-violet-fg: oklch(0.405 0.227 284);
+  --color-crm-cyan: oklch(0.655 0.121 222.8);
+  --color-crm-cyan-bg: oklch(0.951 0.029 218.2);
+  --color-crm-cyan-fg: oklch(0.435 0.078 222.9);
 
   --shadow-crm-xs: 0 1px 2px 0 rgb(0 0 0 / 0.05);
   --shadow-crm-sm: 0 1px 2px 0 rgb(0 0 0 / 0.06), 0 1px 3px 0 rgb(0 0 0 / 0.1);
@@ -142,20 +151,6 @@
 .crm-root[data-width="full"] .crm-content {
   max-width: none;
 }
-@media (min-width: 1024px) {
-  .crm-root[data-sidebar="collapsed"] .crm-sidebar {
-    display: none;
-  }
-  .crm-root:not([data-sidebar="collapsed"]) .crm-sidebar-open {
-    display: none;
-  }
-  .crm-root[data-sidebar="collapsed"] .crm-inset {
-    margin-left: 0.75rem;
-  }
-  .crm-root[data-sidebar="collapsed"] .crm-content {
-    padding-left: 4rem;
-  }
-}
 
 .crm-root.crm-dark {
   color-scheme: dark;
@@ -190,6 +185,12 @@
   --color-crm-red: oklch(0.65 0.2 22);
   --color-crm-red-bg: oklch(0.28 0.07 22);
   --color-crm-red-fg: oklch(0.74 0.17 22);
+  --color-crm-blue-bg: color-mix(in oklab, var(--color-crm-blue) 16%, transparent);
+  --color-crm-blue-fg: oklch(0.84 0.09 262);
+  --color-crm-violet-bg: color-mix(in oklab, var(--color-crm-violet) 16%, transparent);
+  --color-crm-violet-fg: oklch(0.86 0.09 295);
+  --color-crm-cyan-bg: color-mix(in oklab, var(--color-crm-cyan) 16%, transparent);
+  --color-crm-cyan-fg: oklch(0.85 0.08 220);
 
   --shadow-crm-xs: 0 1px 2px 0 rgb(0 0 0 / 0.3);
   --shadow-crm-sm: 0 1px 3px 0 rgb(0 0 0 / 0.4);

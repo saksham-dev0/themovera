@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MOVE_DETAIL_SELECTS } from "@/lib/leadForm";
 
 const ENDPOINT = `${process.env.NEXT_PUBLIC_CONVEX_SITE_URL}/landing-quote-step2`;
 
@@ -8,45 +9,7 @@ const fieldClass =
   "w-full min-w-0 rounded-sm border-[1.5px] border-border bg-white px-3.5 py-2.5 font-sans text-[15px] text-ink-800 outline-none transition-shadow placeholder:text-ink-400 focus:border-teal-500 focus:shadow-[0_0_0_4px_rgba(44,95,138,0.15)]";
 const labelClass = "mb-1 block font-display text-xs font-semibold uppercase tracking-wide text-ink-400";
 
-const selects = [
-  {
-    name: "propertyType",
-    label: "Property type",
-    options: ["House", "Apartment / unit", "Townhouse", "Office / commercial", "Storage unit"],
-  },
-  {
-    name: "bedrooms",
-    label: "Size of move",
-    options: [
-      "Single item",
-      "Studio / 1 bedroom",
-      "2 bedrooms",
-      "3 bedrooms",
-      "4 bedrooms",
-      "5+ bedrooms",
-    ],
-  },
-  {
-    name: "pickupAccess",
-    label: "Pickup access",
-    options: ["Ground floor", "Stairs — 1 level", "Stairs — 2+ levels", "Lift available"],
-  },
-  {
-    name: "dropoffAccess",
-    label: "Drop-off access",
-    options: ["Ground floor", "Stairs — 1 level", "Stairs — 2+ levels", "Lift available"],
-  },
-  {
-    name: "preferredTime",
-    label: "Preferred start time",
-    options: ["Morning (7am – 11am)", "Midday (11am – 2pm)", "Afternoon (2pm – 6pm)", "Flexible"],
-  },
-  {
-    name: "packingHelp",
-    label: "Packing help needed?",
-    options: ["No — I'll pack myself", "Fragile items only", "Full packing service", "Not sure yet"],
-  },
-];
+const selects = MOVE_DETAIL_SELECTS;
 
 export function StepTwoForm({ token }: { token: string }) {
   const [submitting, setSubmitting] = useState(false);

@@ -1,513 +1,502 @@
 "use client";
 
-import {
-  ButtonHTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
-  useEffect,
-  useId,
-  useState,
-} from "react";
+import Link from "next/link";
+import { useEffect, useId, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
 import { Icon, type IconName } from "./icons";
 
-/**
- * CRM controls in the Panelo style (paneloui.com): shadcn-like 36px controls
- * (32px small) with 8px radius and a hairline + xs shadow, 12px-radius cards
- * on a tinted ground, segmented tabs, pill filters, one accent for the primary
- * action. Every colour is a `crm-*` token, so modes and presets all work.
+/*
+ * The CRM page kit, after Panelo Pro (paneloui.com · panelo-crm-template).
+ * Every screen takes its surfaces, controls and type from here so they can't drift.
+ *
+ * Ground   grey behind sidebar + top bar        Sheet  the inset white page
+ * Type     22px page title · 14px rows · 13.5px nav/inputs · 12.5px chips/meta
+ * Greys    ink at an alpha: fills, hover rows, hairlines on crm-border
+ * Colour   only status, people and labels carry colour (tone tokens)
+ * Depth    flat: hairline rings, no card shadows; one shadow for popups
+ * Motion   cubic-bezier(0.23,1,0.32,1) responses, press scale 0.97
  */
 
-type BtnVariant = "primary" | "secondary" | "ghost" | "danger" | "outline";
-const btnVariants: Record<BtnVariant, string> = {
-  primary:
-    "bg-crm-accent text-crm-on-accent border-transparent hover:bg-crm-accent-hover shadow-crm-xs bg-linear-to-b from-white/[0.08] to-transparent",
-  secondary: "bg-crm-surface text-crm-ink border-crm-border hover:bg-crm-fill shadow-crm-xs",
-  outline: "bg-transparent text-crm-ink border-crm-border hover:bg-crm-fill",
-  ghost: "bg-transparent text-crm-ink-600 border-transparent hover:bg-crm-fill hover:text-crm-ink",
-  danger: "bg-crm-surface text-crm-red-fg border-crm-border shadow-crm-xs hover:border-crm-red/40 hover:bg-crm-red-bg",
+export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+export const focusRing = "outline-none focus-visible:ring-2 focus-visible:ring-crm-accent/60";
+export const press = "transition-[background-color,color,opacity,scale,box-shadow] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none";
+export const popup = "shadow-[0_12px_32px_-8px_rgb(0_0_0/0.18),0_2px_6px_rgb(0_0_0/0.06)]";
+
+/* ─────────────────────────── buttons ─────────────────────────── */
+
+type BtnVariant = "primary" | "accent" | "outline" | "ghost";
+const BTN: Record<BtnVariant, string> = {
+  /** The one primary action on a surface: solid ink. */
+  primary: "bg-crm-ink text-crm-surface hover:opacity-85",
+  accent: "bg-crm-accent text-crm-on-accent hover:bg-crm-accent-hover",
+  outline: "border border-crm-border bg-crm-surface text-crm-ink hover:bg-crm-fill",
+  ghost: "text-crm-ink-600 hover:bg-crm-fill hover:text-crm-ink",
 };
 
 export function Btn({
   variant = "primary",
-  size = "md",
-  className = "",
-  ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; size?: "sm" | "md" }) {
+  icon,
+  className,
+  children,
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: BtnVariant; icon?: IconName }) {
   return (
     <button
       type="button"
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium leading-none transition-[background-color,border-color,box-shadow] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-crm-accent/30 [&_svg]:shrink-0 ${
-        size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-3.5 text-sm"
-      } ${btnVariants[variant]} ${className}`}
-      {...props}
-    />
-  );
-}
-
-/** Shared link-button look (for <a>/<Link> that behave like a secondary button). */
-export const linkBtn =
-  "inline-flex h-8 items-center gap-1.5 rounded-lg border border-crm-border bg-crm-surface px-3 text-[13px] font-medium text-crm-ink no-underline shadow-crm-xs transition-colors hover:bg-crm-fill";
-
-const field =
-  "w-full min-w-0 h-9 rounded-lg border border-crm-border bg-crm-surface px-3 font-sans text-sm text-crm-ink shadow-crm-xs outline-none transition-[border-color,box-shadow] placeholder:text-crm-ink-400 focus:border-crm-accent focus:ring-[3px] focus:ring-crm-accent/20 disabled:opacity-60 disabled:bg-crm-fill";
-
-export function TextInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={`${field} ${className}`} {...props} />;
-}
-
-/** Search field with a leading icon (mockup header search). */
-export function SearchInput({ className = "", ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <label className={`relative flex min-w-0 items-center ${className}`}>
-      <Icon name="search" size={15} className="pointer-events-none absolute left-3 text-crm-ink-400" />
-      <span className="sr-only">{props["aria-label"] ?? props.placeholder ?? "Search"}</span>
-      <input type="search" className={`${field} pl-9`} {...props} />
-    </label>
-  );
-}
-
-export function TextArea({ className = "", ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={`${field} h-auto py-2 resize-y ${className}`} {...props} />;
-}
-
-/**
- * Native select with the browser arrow removed and our own chevron pinned to
- * the right edge, vertically centred — so every dropdown lines up.
- */
-export function SelectInput({
-  className = "",
-  fieldClassName = "",
-  size = "md",
-  ...props
-}: Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> & { fieldClassName?: string; size?: "sm" | "md" }) {
-  const sm = size === "sm";
-  return (
-    <div className={`relative min-w-0 ${/(^|\s)!?w-/.test(className) ? "" : "w-full"} ${className}`}>
-      <select
-        className={`${field} appearance-none cursor-pointer truncate ${sm ? "!h-8 !pl-2.5 !pr-7 !text-[13px] font-medium" : "pr-9"} ${fieldClassName}`}
-        {...props}
-      />
-      <Chevron className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-current opacity-60 ${sm ? "right-2.5" : "right-3"}`} />
-    </div>
-  );
-}
-
-export function Chevron({ className = "", dir = "down" }: { className?: string; dir?: "down" | "left" | "right" }) {
-  const rot = dir === "left" ? "rotate-90" : dir === "right" ? "-rotate-90" : "";
-  return (
-    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden className={`${rot} ${className}`}>
-      <path d="M2.5 4.5 6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
-/** Underline tabs: ink label + 2px accent rule on the active tab. */
-export function Tabs<T extends string>({
-  value,
-  onChange,
-  items,
-}: {
-  value: T;
-  onChange: (v: T) => void;
-  items: { id: T; label: ReactNode; badge?: number }[];
-}) {
-  return (
-    <div className="inline-flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-lg bg-crm-fill p-[3px]" role="tablist">
-      {items.map((t) => {
-        const on = t.id === value;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={on}
-            onClick={() => onChange(t.id)}
-            className={`flex h-[30px] shrink-0 items-center gap-2 rounded-md px-3 text-[13px] font-medium cursor-pointer transition-colors ${
-              on ? "bg-crm-surface text-crm-ink shadow-crm-sm" : "bg-transparent text-crm-ink-600 hover:text-crm-ink"
-            }`}
-          >
-            {t.label}
-            {t.badge ? (
-              <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums ${on ? "bg-crm-accent-tint text-crm-accent-deep" : "bg-crm-fill-2 text-crm-ink-600"}`}>
-                {t.badge}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Segmented control (mockup date-range switcher). */
-export function Segmented<T extends string>({
-  value,
-  onChange,
-  items,
-}: {
-  value: T;
-  onChange: (v: T) => void;
-  items: { id: T; label: ReactNode }[];
-}) {
-  return (
-    <div role="group" className="inline-flex gap-0.5 rounded-lg bg-crm-fill p-[3px]">
-      {items.map((t) => {
-        const on = t.id === value;
-        return (
-          <button
-            key={t.id}
-            type="button"
-            aria-pressed={on}
-            onClick={() => onChange(t.id)}
-            className={`h-[30px] rounded-md px-3 text-[13px] font-medium cursor-pointer transition-colors ${
-              on ? "bg-crm-surface text-crm-ink shadow-crm-sm" : "bg-transparent text-crm-ink-600 hover:text-crm-ink"
-            }`}
-          >
-            {t.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
-
-/** Pill toggle used for quick filters (Panelo filter pill; pressed = accent tint). */
-export function FilterButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium cursor-pointer shadow-crm-xs transition-colors ${
-        active
-          ? "border-crm-accent/30 bg-crm-accent-tint text-crm-accent-deep"
-          : "border-crm-border bg-crm-surface text-crm-ink-600 hover:bg-crm-fill hover:text-crm-ink"
-      }`}
+      {...rest}
+      className={cx(
+        "inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] font-medium disabled:pointer-events-none disabled:opacity-50",
+        BTN[variant],
+        press,
+        focusRing,
+        className,
+      )}
     >
+      {icon && <Icon name={icon} size={15} />}
       {children}
     </button>
   );
 }
 
-/**
- * Number input that lets you clear and retype without snapping to 0, and
- * only reports finite numbers.
- */
-export function NumberInput({
-  value,
-  onChange,
-  step = 1,
-  min = 0,
-  max,
-  prefix,
-  suffix,
-  className = "",
-  ...rest
-}: {
-  value: number;
-  onChange: (n: number) => void;
-  step?: number;
-  min?: number;
-  max?: number;
-  prefix?: string;
-  suffix?: string;
-  className?: string;
-} & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "min" | "max" | "step" | "prefix">) {
-  const [draft, setDraft] = useState(String(value));
-  const [prev, setPrev] = useState(value);
-  // Follow outside changes (e.g. "Apply recommendation") without clobbering typing.
-  if (value !== prev) {
-    setPrev(value);
-    if (Number(draft) !== value) setDraft(String(value));
-  }
+export function IconBtn({ icon, label, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconName; label: string }) {
   return (
-    <div
-      className={`flex h-9 items-stretch rounded-lg border border-crm-border bg-crm-surface shadow-crm-xs transition-[border-color,box-shadow] focus-within:border-crm-accent focus-within:ring-[3px] focus-within:ring-crm-accent/20 ${className}`}
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      {...rest}
+      className={cx(
+        "grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg text-crm-ink-400 hover:bg-crm-fill hover:text-crm-ink",
+        press,
+        focusRing,
+        className,
+      )}
     >
-      {prefix && <span className="grid place-items-center pl-3 text-sm text-crm-ink-400">{prefix}</span>}
-      <input
-        type="number"
-        inputMode="decimal"
-        step={step}
-        min={min}
-        max={max}
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          const n = Number(e.target.value);
-          if (e.target.value !== "" && Number.isFinite(n)) onChange(n);
-        }}
-        onBlur={() => {
-          if (draft === "" || !Number.isFinite(Number(draft))) setDraft(String(value));
-        }}
-        className="w-full min-w-0 bg-transparent px-2.5 first:pl-3 text-sm text-crm-ink outline-none tabular-nums"
-        {...rest}
-      />
-      {suffix && <span className="grid place-items-center pr-3 text-xs text-crm-ink-400 whitespace-nowrap">{suffix}</span>}
+      <Icon name={icon} size={16} />
+    </button>
+  );
+}
+
+/* ─────────────────────────── page chrome ─────────────────────────── */
+
+/** Page padding inside the sheet. Width follows the "content width" preference. */
+export function Page({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cx("crm-content mx-auto w-full max-w-[1240px] px-4 pt-7 pb-10 sm:px-6", className)}>{children}</div>;
+}
+
+/** 22px title + one-line description, actions on the right. */
+export function PageHeader({ title, description, actions }: { title: ReactNode; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0">
+        <h1 className="m-0 text-[22px] leading-7 font-semibold tracking-tight text-crm-ink">{title}</h1>
+        {description && <p className="m-0 mt-1.5 text-[15px] leading-6 text-crm-ink-600">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-1.5">{actions}</div>}
     </div>
   );
 }
 
-export function Field({
-  label,
-  hint,
-  children,
-  className = "",
-}: {
+export const countSquare =
+  "grid h-6 min-w-6 place-items-center rounded-md bg-crm-fill px-1.5 text-[12.5px] tabular-nums text-crm-ink-400";
+
+/** Section heading: 14px title, count square, quiet link to the screen behind it. */
+export function SectionHead({ title, count, href, linkLabel = "View all", children }: { title: string; count?: number; href?: string; linkLabel?: string; children?: ReactNode }) {
+  return (
+    <div className="flex min-h-10 items-center gap-2 pb-2">
+      <h2 className="m-0 text-[14px] leading-5 font-medium text-crm-ink">{title}</h2>
+      {count !== undefined && <span className={countSquare}>{count}</span>}
+      {children}
+      {href && (
+        <Link
+          href={href}
+          className={cx("group/link ms-auto -me-2 flex h-8 shrink-0 items-center gap-1 rounded-md px-2 text-[13px] whitespace-nowrap text-crm-ink-400 hover:text-crm-ink", press, focusRing)}
+        >
+          {linkLabel}
+          <Icon name="arrowRight" size={14} className="transition-transform duration-150 group-hover/link:translate-x-0.5" />
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** A flat white card on a hairline ring. */
+export function Card({ children, className }: { children: ReactNode; className?: string }) {
+  return <section className={cx("rounded-xl bg-crm-surface p-4 ring-1 ring-crm-border", className)}>{children}</section>;
+}
+
+/** Row on hairlines (Issue Tracker rhythm). */
+export const rowClass = "group/row flex min-h-11 items-center gap-3 border-b border-crm-border py-2 last:border-b-0";
+
+/* ─────────────────────────── stats ─────────────────────────── */
+
+export type Stat = {
   label: string;
-  hint?: ReactNode;
-  children: (id: string) => ReactNode;
-  className?: string;
-}) {
-  const id = useId();
+  value: string;
+  icon: IconName;
+  href?: string;
+  delta?: string;
+  /** "up" reads green, "down" red, "flat" grey. Use `good` to flip meaning (e.g. overdue going down is good). */
+  trend?: "up" | "down" | "flat";
+  good?: boolean;
+  since?: string;
+  bars?: number[];
+};
+
+/** Thin bars, oldest to newest; the last (now) is ink. */
+export function Sparkbars({ bars }: { bars: number[] }) {
+  const max = Math.max(...bars, 1);
   return (
-    <div className={`flex min-w-0 flex-col gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-sm font-medium leading-none text-crm-ink">
-        {label}
-      </label>
-      {children(id)}
-      {hint && <div className="text-xs text-crm-ink-400">{hint}</div>}
+    <span aria-hidden className="hidden h-8 shrink-0 items-end gap-[3px] select-none sm:flex">
+      {bars.map((h, i) => (
+        <span key={i} className={cx("w-[2.5px] rounded-[2px]", i === bars.length - 1 ? "bg-crm-ink" : "bg-crm-ink/15")} style={{ height: `${Math.max(8, (h / max) * 100)}%` }} />
+      ))}
+    </span>
+  );
+}
+
+function StatBody({ s }: { s: Stat }) {
+  const good = s.good ?? s.trend === "up";
+  const tone = s.trend === "flat" || !s.trend ? "text-crm-ink-400" : good ? "text-crm-green-fg" : "text-crm-red-fg";
+  return (
+    <>
+      <span className="flex items-center gap-2 text-[13px] text-crm-ink-400">
+        <Icon name={s.icon} size={16} className="shrink-0 text-crm-ink-600" />
+        <span className="min-w-0 flex-1 truncate">{s.label}</span>
+        {s.href && <Icon name="arrowUpRight" size={15} className="opacity-0 transition-opacity group-hover:opacity-100" />}
+      </span>
+      <span className="flex items-end justify-between gap-3">
+        <span className="min-w-0 truncate text-[26px] leading-8 font-semibold tracking-tight tabular-nums text-crm-ink">{s.value}</span>
+        {s.bars && <Sparkbars bars={s.bars} />}
+      </span>
+      {(s.delta || s.since) && (
+        <span className="truncate text-[12.5px] text-crm-ink-400">
+          {s.delta && <span className={cx("font-medium tabular-nums", tone)}>{s.delta}</span>} {s.since}
+        </span>
+      )}
+    </>
+  );
+}
+
+const statCard = "group flex min-w-0 flex-col gap-3 rounded-xl bg-crm-surface p-4 ring-1 ring-crm-border";
+
+export function StatCards({ stats }: { stats: Stat[] }) {
+  return (
+    <section aria-label="Key figures" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      {stats.map((s) =>
+        s.href ? (
+          <Link key={s.label} href={s.href} className={cx(statCard, "hover:ring-crm-line", press, focusRing)}>
+            <StatBody s={s} />
+          </Link>
+        ) : (
+          <div key={s.label} className={statCard}>
+            <StatBody s={s} />
+          </div>
+        ),
+      )}
+    </section>
+  );
+}
+
+/** Horizontal bar split into parts. */
+export function SplitBar({ parts }: { parts: { label: string; value: number; className: string }[] }) {
+  const total = parts.reduce((a, p) => a + p.value, 0) || 1;
+  return (
+    <div>
+      <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full">
+        {parts.map((p) => (
+          <span key={p.label} className={p.className} style={{ width: `${(p.value / total) * 100}%` }} />
+        ))}
+      </div>
+      <ul className="m-0 mt-3 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-[12.5px] text-crm-ink-400">
+        {parts.map((p) => (
+          <li key={p.label} className="flex items-center gap-1.5">
+            <span className={cx("size-2 rounded-full", p.className)} />
+            {p.label} <span className="font-medium tabular-nums text-crm-ink">{p.value}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-/** Status pill. Callers pass bg/text (and a matching border) colours. */
-export function Chip({ className = "", children }: { className?: string; children: ReactNode }) {
+/** Simple column chart; the last column (current period) is accent. */
+export function Columns({ data, format = (n) => String(n), height = 160 }: { data: { label: string; value: number }[]; format?: (n: number) => string; height?: number }) {
+  const max = Math.max(...data.map((d) => d.value), 1);
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap ${className}`}>
+    <div className="flex items-end gap-2" style={{ height }} role="img" aria-label={data.map((d) => `${d.label} ${format(d.value)}`).join(", ")}>
+      {data.map((d, i) => (
+        <div key={d.label} className="group/col flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1.5">
+          <span className="text-[11px] tabular-nums text-crm-ink-400 opacity-0 transition-opacity group-hover/col:opacity-100">{format(d.value)}</span>
+          <span
+            className={cx("w-full max-w-9 rounded-md", i === data.length - 1 ? "bg-crm-accent" : "bg-crm-ink/10 group-hover/col:bg-crm-ink/20")}
+            style={{ height: `${Math.max(3, (d.value / max) * 100)}%` }}
+          />
+          <span className="text-[11.5px] text-crm-ink-400">{d.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Progress({ value, className = "bg-crm-accent" }: { value: number; className?: string }) {
+  return (
+    <span className="block h-1.5 w-full overflow-hidden rounded-full bg-crm-fill">
+      <span className={cx("block h-full rounded-full", className)} style={{ width: `${Math.min(100, Math.max(0, value))}%` }} />
+    </span>
+  );
+}
+
+/* ─────────────────────────── chips, people ─────────────────────────── */
+
+export type Tone = "grey" | "green" | "amber" | "red" | "blue" | "violet" | "cyan" | "accent";
+const TONE: Record<Tone, string> = {
+  grey: "bg-crm-fill text-crm-ink-600",
+  green: "bg-crm-green-bg text-crm-green-fg",
+  amber: "bg-crm-amber-bg text-crm-amber-fg",
+  red: "bg-crm-red-bg text-crm-red-fg",
+  blue: "bg-crm-blue-bg text-crm-blue-fg",
+  violet: "bg-crm-violet-bg text-crm-violet-fg",
+  cyan: "bg-crm-cyan-bg text-crm-cyan-fg",
+  accent: "bg-crm-accent-tint text-crm-accent-deep",
+};
+const DOT: Record<Tone, string> = {
+  grey: "bg-crm-ink-400",
+  green: "bg-crm-green",
+  amber: "bg-crm-amber",
+  red: "bg-crm-red",
+  blue: "bg-crm-blue",
+  violet: "bg-crm-violet",
+  cyan: "bg-crm-cyan",
+  accent: "bg-crm-accent",
+};
+
+export function Chip({ tone = "grey", dot, children }: { tone?: Tone; dot?: boolean; children: ReactNode }) {
+  return (
+    <span className={cx("inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-md px-1.5 text-[12px] font-medium whitespace-nowrap", TONE[tone])}>
+      {dot && <span className={cx("size-1.5 rounded-full", DOT[tone])} />}
       {children}
     </span>
   );
 }
 
-/** Neutral meta pill (dates, sizes, counts). */
-export const metaChip = "border-crm-border bg-crm-fill text-crm-ink-600";
+export const dotClass = (tone: Tone) => DOT[tone];
 
-export function Panel({
-  title,
-  sub,
-  actions,
-  children,
-  className = "",
-  pad = true,
-}: {
-  title?: ReactNode;
-  sub?: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
-  className?: string;
-  pad?: boolean;
-}) {
+export function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]!.toUpperCase())
+    .join("");
+}
+
+const FACE_TONES: Tone[] = ["blue", "violet", "green", "cyan", "amber"];
+
+/** Initials on a tone tile; the tone is stable per name. */
+export function Face({ name, size = "size-7", className }: { name: string; size?: string; className?: string }) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const tone = FACE_TONES[h % FACE_TONES.length];
   return (
-    <section className={`min-w-0 rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs ${className}`}>
-      {(title || actions) && (
-        <header className={`flex min-h-[52px] flex-wrap items-center gap-x-2 gap-y-1 px-5 pt-3.5 ${pad ? "pb-0" : "pb-3 border-b border-crm-border"}`}>
-          {title && <h2 className="m-0 text-sm font-semibold tracking-[-0.01em] text-crm-ink">{title}</h2>}
-          {sub && <span className="text-[13px] text-crm-ink-400">{sub}</span>}
-          {actions && <div className="ml-auto flex flex-wrap items-center gap-2">{actions}</div>}
-        </header>
-      )}
-      <div className={pad ? "px-5 pb-5 pt-3.5" : ""}>{children}</div>
-    </section>
+    <span aria-hidden className={cx("grid shrink-0 place-items-center rounded-[7px] text-[11px] font-semibold", TONE[tone], size, className)}>
+      {initials(name)}
+    </span>
   );
 }
 
-/** Small "Label →" link used in panel headers. */
-export const panelLink =
-  "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] font-medium text-crm-ink-600 no-underline transition-colors hover:bg-crm-fill hover:text-crm-ink";
+/* ─────────────────────────── states ─────────────────────────── */
 
-export function Stat({
-  label,
-  value,
-  sub,
-  tone = "default",
-  icon,
-}: {
-  label: string;
-  value: ReactNode;
-  sub?: ReactNode;
-  tone?: "default" | "warn" | "good";
-  icon?: IconName;
-}) {
-  const subCls = tone === "warn" ? "text-crm-red-fg" : tone === "good" ? "text-crm-green-fg" : "text-crm-ink-400";
+/** Two centred lines, no illustration, no card. */
+export function EmptyState({ icon, title, description, action }: { icon?: IconName; title: string; description?: string; action?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-crm-border bg-crm-surface p-4 shadow-crm-xs">
-      <span className="flex items-center gap-2 text-[13px] text-crm-ink-600">
-        {icon && <Icon name={icon} size={15} strokeWidth={1.8} className="text-crm-ink-400" />}
-        <span className="truncate">{label}</span>
-      </span>
-      <span className="text-2xl font-semibold leading-none tracking-tight tabular-nums text-crm-ink">{value}</span>
-      {sub && <span className={`text-xs ${subCls}`}>{sub}</span>}
-    </div>
-  );
-}
-
-/** The one highlighted (dark accent) card per page. */
-export function HeroStat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-xl bg-crm-hero bg-linear-to-br from-white/15 via-transparent to-black/10 px-5 py-[18px] text-white shadow-crm-sm">
-      <span className="text-[13px] text-crm-hero-muted">{label}</span>
-      <span className="text-[32px] font-semibold leading-none tracking-tight tabular-nums">{value}</span>
-      {sub && <span className="text-xs text-crm-hero-muted">{sub}</span>}
-    </div>
-  );
-}
-
-/** Large stat card that sits beside a HeroStat. */
-export function BigStat({ label, value, sub, tone = "default" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "default" | "warn" }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-crm-border bg-crm-surface px-5 py-[18px] shadow-crm-xs">
-      <span className="text-[13px] text-crm-ink-600">{label}</span>
-      <span className="text-[32px] font-semibold leading-none tracking-tight tabular-nums text-crm-ink">{value}</span>
-      {sub && (
-        <span className={`flex items-center gap-1.5 text-xs ${tone === "warn" ? "text-crm-amber-fg" : "text-crm-ink-600"}`}>
-          {tone === "warn" && <span className="h-1.5 w-1.5 rounded-full bg-crm-amber" aria-hidden />}
-          {sub}
+    <div className="flex flex-col items-center justify-center gap-1 px-6 py-16 text-center">
+      {icon && (
+        <span className="mb-3 grid size-10 place-items-center rounded-xl bg-crm-fill text-crm-ink-400">
+          <Icon name={icon} size={18} />
         </span>
       )}
-    </div>
-  );
-}
-
-export function Modal({
-  open,
-  onClose,
-  title,
-  children,
-  footer,
-  wide = false,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: ReactNode;
-  children: ReactNode;
-  footer?: ReactNode;
-  wide?: boolean;
-}) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="animate-crm-fade fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 sm:p-10" onMouseDown={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        className={`animate-crm-pop w-full ${wide ? "max-w-3xl" : "max-w-lg"} overflow-hidden rounded-xl border border-crm-border bg-crm-surface shadow-crm-dialog`}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
-          <h3 className="m-0 text-base font-semibold tracking-[-0.01em] text-crm-ink">{title}</h3>
-          <CloseBtn onClick={onClose} />
-        </div>
-        <div className="px-5 py-4">{children}</div>
-        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-crm-border px-5 py-3.5">{footer}</div>}
-      </div>
-    </div>
-  );
-}
-
-export function CloseBtn({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label="Close"
-      className="-mr-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg text-crm-ink-400 transition-colors hover:bg-crm-fill hover:text-crm-ink cursor-pointer"
-    >
-      <Icon name="x" size={16} />
-    </button>
-  );
-}
-
-export function Drawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="animate-crm-fade fixed inset-0 z-40 flex justify-end bg-black/40" onMouseDown={onClose}>
-      <aside
-        className="animate-crm-slide h-full w-full max-w-2xl overflow-y-auto border-l border-crm-border bg-crm-ground shadow-crm-dialog sm:my-2 sm:mr-2 sm:h-[calc(100%-1rem)] sm:rounded-xl sm:border"
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        {children}
-      </aside>
-    </div>
-  );
-}
-
-/** Inline alert (errors / notices). */
-export function Notice({ tone = "error", className = "", children }: { tone?: "error" | "success" | "info" | "warn"; className?: string; children: ReactNode }) {
-  const cls =
-    tone === "error"
-      ? "border-crm-red/20 bg-crm-red-bg text-crm-red-fg"
-      : tone === "success"
-        ? "border-crm-green/25 bg-crm-green-bg text-crm-green-fg"
-        : tone === "warn"
-          ? "border-crm-amber/30 bg-crm-amber-bg text-crm-amber-fg"
-          : "border-crm-accent/20 bg-crm-accent-tint text-crm-accent-deep";
-  const icon = tone === "success" ? "check" : tone === "info" ? "eye" : "alert";
-  return (
-    <div role={tone === "error" ? "alert" : "status"} className={`flex items-start gap-2.5 rounded-lg border px-3.5 py-2.5 text-[13px] font-medium ${cls} ${className}`}>
-      <Icon name={icon} size={15} className="mt-px shrink-0" />
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  );
-}
-
-export function Empty({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-crm-line bg-crm-surface/60 px-4 py-12 text-center text-sm text-crm-ink-600">
-      <span className="grid h-10 w-10 place-items-center rounded-lg border border-crm-border bg-crm-surface text-crm-ink-400 shadow-crm-xs">
-        <Icon name="search" size={18} />
-      </span>
-      <div className="max-w-sm">{children}</div>
-    </div>
-  );
-}
-
-export function Loading() {
-  return (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-crm-ink-400" role="status">
-      <Spinner />
-      Loading…
+      <p className="m-0 text-[14px] font-medium text-crm-ink">{title}</p>
+      {description && <p className="m-0 max-w-sm text-[13px] text-crm-ink-400">{description}</p>}
+      {action && <div className="mt-4">{action}</div>}
     </div>
   );
 }
 
 export function Spinner({ size = 16 }: { size?: number }) {
+  return <span aria-hidden className="inline-block animate-spin rounded-full border-2 border-crm-line border-t-crm-ink" style={{ width: size, height: size }} />;
+}
+
+/** Segmented control (Panelo "pill you're on lifts to white"). */
+export function Segmented<T extends string>({ value, onChange, items, label }: { value: T; onChange: (v: T) => void; items: { id: T; label: string }[]; label?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="animate-spin" aria-hidden>
-      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2.5" />
-      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
+    <div role="radiogroup" aria-label={label} className="inline-flex h-8 items-center gap-0.5 rounded-lg bg-crm-fill p-0.5">
+      {items.map((it) => {
+        const on = it.id === value;
+        return (
+          <button
+            key={it.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(it.id)}
+            className={cx(
+              "h-7 cursor-pointer rounded-md px-2.5 text-[13px]",
+              on ? "bg-crm-surface font-medium text-crm-ink shadow-[0_1px_2px_rgb(0_0_0/0.08),0_0_0_0.5px_rgb(0_0_0/0.06)]" : "text-crm-ink-600 hover:text-crm-ink",
+              press,
+              focusRing,
+            )}
+          >
+            {it.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
-/** Initials for avatars. */
-export function initials(name: string) {
+/* ─────────────────────────── forms ─────────────────────────── */
+
+export function Field({ label, required, children, className }: { label: string; required?: boolean; children: (id: string) => ReactNode; className?: string }) {
+  const id = useId();
   return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0]!.toUpperCase())
-      .join("") || "?"
+    <div className={cx("flex flex-col gap-1.5", className)}>
+      <label htmlFor={id} className="text-[13px] font-medium text-crm-ink">
+        {label}
+        {required && <span className="ms-0.5 text-crm-red-fg">*</span>}
+      </label>
+      {children(id)}
+    </div>
   );
 }
 
-/** Shows Convex errors in plain words. */
+export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <input
+      {...rest}
+      className={cx(
+        "h-9 w-full rounded-lg border border-crm-border bg-crm-surface px-3 text-[13.5px] text-crm-ink placeholder:text-crm-ink-400 focus:border-crm-accent focus:ring-2 focus:ring-crm-accent/20 focus:outline-none",
+        className,
+      )}
+    />
+  );
+}
+
+const inputBase =
+  "w-full rounded-lg border border-crm-border bg-crm-surface px-3 text-[13.5px] text-crm-ink placeholder:text-crm-ink-400 focus:border-crm-accent focus:ring-2 focus:ring-crm-accent/20 focus:outline-none";
+
+export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
+  return (
+    <span className="relative block">
+      <select {...rest} className={cx(inputBase, "h-9 cursor-pointer appearance-none pr-8", className)}>
+        {children}
+      </select>
+      <Icon name="chevron-down" size={14} className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-crm-ink-400" />
+    </span>
+  );
+}
+
+export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  return <textarea {...rest} className={cx(inputBase, "min-h-20 resize-y py-2 leading-5", className)} />;
+}
+
+/** Centred modal: dimmed ground, Esc / backdrop closes, body scrolls, footer sticks. */
+export function Dialog({ title, description, onClose, footer, children, width = "max-w-[640px]" }: { title: string; description?: string; onClose: () => void; footer?: ReactNode; children: ReactNode; width?: string }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[60] flex items-start justify-center overflow-y-auto px-4 py-[6vh]">
+      <button type="button" aria-label="Close" className="animate-crm-fade fixed inset-0 cursor-default bg-black/30" onClick={onClose} />
+      <div role="dialog" aria-modal aria-label={title} className={cx("animate-crm-pop relative flex max-h-[88vh] w-full flex-col overflow-hidden rounded-2xl bg-crm-surface ring-1 ring-crm-border", popup, width)}>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-crm-border px-5 py-4">
+          <div>
+            <h2 className="m-0 text-[16px] font-semibold tracking-tight text-crm-ink">{title}</h2>
+            {description && <p className="m-0 mt-0.5 text-[13px] text-crm-ink-400">{description}</p>}
+          </div>
+          <IconBtn icon="x" label="Close" onClick={onClose} className="-me-1.5 -mt-1" />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
+        {footer && <div className="flex shrink-0 items-center justify-end gap-2 border-t border-crm-border bg-crm-hover px-5 py-3">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Notice({ children }: { children: ReactNode }) {
+  return (
+    <div role="alert" className="flex items-start gap-2 rounded-lg bg-crm-red-bg px-3 py-2.5 text-[13px] text-crm-red-fg">
+      <Icon name="alert" size={15} className="mt-px shrink-0" />
+      {children}
+    </div>
+  );
+}
+
 export function errorText(e: unknown) {
   const data = (e as { data?: unknown })?.data;
   if (typeof data === "string") return data;
   return e instanceof Error ? e.message.replace(/^\[.*?\]\s*/, "").split("\n")[0] : "Something went wrong.";
+}
+
+/* ─────────────────────────── numbers ─────────────────────────── */
+
+/**
+ * Number box that keeps what's being typed ("12.", "") while reporting a
+ * number upward. Empty reads as 0. Optional "$" prefix / unit suffix.
+ */
+export function NumInput({
+  value,
+  onChange,
+  prefix,
+  suffix,
+  step = "any",
+  min = 0,
+  className,
+  ...rest
+}: Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "prefix" | "min"> & { value: number; onChange: (n: number) => void; prefix?: string; suffix?: string; min?: number }) {
+  const [text, setText] = useState(value ? String(value) : "");
+  const parsed = text.trim() === "" ? 0 : Number(text);
+  // Show the typed text while it still means `value`; otherwise the value changed from outside.
+  const shown = parsed === value ? text : value ? String(value) : "";
+  return (
+    <span className={cx("flex h-9 items-center rounded-lg border border-crm-border bg-crm-surface focus-within:border-crm-accent focus-within:ring-2 focus-within:ring-crm-accent/20", className)}>
+      {prefix && <span className="ps-3 text-[13.5px] text-crm-ink-400">{prefix}</span>}
+      <input
+        {...rest}
+        type="number"
+        inputMode="decimal"
+        step={step}
+        min={min}
+        value={shown}
+        placeholder={rest.placeholder ?? "0"}
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = Number(e.target.value);
+          onChange(e.target.value.trim() === "" || !Number.isFinite(n) ? 0 : Math.max(min, n));
+        }}
+        className={cx("h-full w-full min-w-0 bg-transparent text-[13.5px] tabular-nums text-crm-ink placeholder:text-crm-ink-400 focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none", prefix ? "ps-1 pe-3" : "px-3")}
+      />
+      {suffix && <span className="pe-3 text-[12.5px] whitespace-nowrap text-crm-ink-400">{suffix}</span>}
+    </span>
+  );
+}
+
+/** − n + counter for quantities. */
+export function Stepper({ value, onChange, min = 0, max = 999, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; label: string }) {
+  const btn = cx("grid size-7 cursor-pointer place-items-center rounded-md text-crm-ink-600 hover:bg-crm-fill hover:text-crm-ink disabled:pointer-events-none disabled:opacity-30", press, focusRing);
+  return (
+    <span className="inline-flex h-8 items-center gap-0.5 rounded-lg border border-crm-border bg-crm-surface px-0.5">
+      <button type="button" aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))} className={btn}>
+        <span aria-hidden className="text-[16px] leading-none">−</span>
+      </button>
+      <span aria-live="polite" aria-label={`${label}: ${value}`} className={cx("min-w-6 text-center text-[13px] tabular-nums", value ? "font-medium text-crm-ink" : "text-crm-ink-400")}>
+        {value}
+      </span>
+      <button type="button" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className={btn}>
+        <Icon name="plus" size={14} />
+      </button>
+    </span>
+  );
 }

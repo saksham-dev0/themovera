@@ -1,300 +1,305 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAction, useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { api } from "@/convex/_generated/api";
-import type { Id } from "@/convex/_generated/dataModel";
-import { PageHeader } from "@/components/crm/CrmShell";
-import { useSession } from "@/components/crm/session";
+import { Facts, SearchBox, Section, SidePanel, Tabs } from "@/components/crm/accounts/shared";
 import { Icon } from "@/components/crm/icons";
-import { Btn, Chip, Field, Loading, Modal, Notice, Panel, SelectInput, Tabs, TextInput, errorText, initials } from "@/components/crm/ui";
-import { TeamAnalytics } from "@/components/crm/TeamAnalytics";
-import type { Role } from "@/lib/crm/constants";
+import { useSession } from "@/components/crm/session";
+import { CreatedDialog, DeleteDialog, MemberDialog, PasswordDialog, ROLE_HELP, type Member } from "@/components/crm/team/dialogs";
+import { Btn, Chip, EmptyState, Face, Notice, Page, PageHeader, Spinner, cx, focusRing, type Tone } from "@/components/crm/ui";
+import { agoText, dateTimeLabel } from "@/lib/crm/format";
+import { ROLE_LABEL, canSee, itemFor, type Role } from "@/lib/crm/roles";
+import { useNow } from "@/lib/crm/useNow";
 
-const ROLES: { id: Role; label: string; desc: string }[] = [
-  { id: "admin", label: "Admin", desc: "Business dashboard, every page, staff accounts" },
-  { id: "sales", label: "Sales", desc: "Sales dashboard, leads, quotations" },
-  { id: "operations", label: "Operations", desc: "Dispatch, scheduling, crew, job sheets & invoices, accounts" },
-];
+type Row = FunctionReturnType<typeof api.crm.auth.team>[number];
+type View = "all" | Role | "inactive";
 
+const ROLE_TONE: Record<Role, Tone> = { admin: "grey", sales: "blue", operations: "violet", accounts: "green" };
+
+function status(r: Row, now: number): { label: string; tone: Tone } {
+  if (!r.active) return { label: "Deactivated", tone: "grey" };
+  if ((r.lockedUntil ?? 0) > now) return { label: "Locked out", tone: "red" };
+  if (r.lastLoginAt === null) return { label: "Not signed in yet", tone: "amber" };
+  return { label: "Active", tone: "green" };
+}
+
+/** Admin: who can use the CRM, their role, and their sign-in. */
 export default function TeamPage() {
-  const { token, me } = useSession();
-  const staff = useQuery(api.crm.auth.listStaff, { token });
-  const updateStaff = useMutation(api.crm.auth.updateStaff);
-  const createStaff = useAction(api.crm.authNode.createStaff);
-  const resetPassword = useAction(api.crm.authNode.resetPassword);
-  const removeStaff = useMutation(api.crm.auth.removeStaff);
-  const [deleteFor, setDeleteFor] = useState<{ id: Id<"staff">; name: string } | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const { me } = useSession();
+  const item = itemFor("team");
+  if (item && !canSee(item, me.role)) {
+    return (
+      <Page>
+        <EmptyState icon="shield" title="Only admins can manage the team" description="Ask an admin to add people or change roles." />
+      </Page>
+    );
+  }
+  return <Team />;
+}
+
+function Team() {
+  const { token } = useSession();
+  const now = useNow();
+  const router = useRouter();
+  const pathname = usePathname();
+  const selected = useSearchParams().get("member");
+  const rows = useQuery(api.crm.auth.team, { token });
+  const [view, setView] = useState<View>("all");
+  const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
-  const [resetFor, setResetFor] = useState<{ id: Id<"staff">; name: string } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [tab, setTab] = useState<"performance" | "staff">("performance");
+  const [created, setCreated] = useState<{ name: string; email: string; password: string; emailed: boolean } | null>(null);
 
-  if (me.role !== "admin") return <div className="py-16 text-center text-sm text-crm-ink-600">Only admins can manage staff.</div>;
-  if (!staff) return <Loading />;
+  const all = rows ?? [];
+  const inView = (r: Row, v: View) => (v === "all" ? r.active : v === "inactive" ? !r.active : r.active && r.role === v);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = all
+    .filter((r) => inView(r, view) && words.every((w) => `${r.name} ${r.email} ${ROLE_LABEL[r.role]}`.toLowerCase().includes(w)))
+    .sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.name.localeCompare(b.name));
+  const open = (id: string | null) => router.replace(id ? `${pathname}?member=${id}` : pathname, { scroll: false });
+  const openRow = all.find((r) => r._id === selected) ?? null;
 
-  async function run(fn: () => Promise<unknown>, ok?: string) {
-    setErr(null);
-    setNotice(null);
+  return (
+    <div className="relative flex h-full min-h-0">
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="crm-content mx-auto w-full max-w-[1240px] px-4 pt-7 pb-10 sm:px-6">
+          <PageHeader
+            title="Team"
+            description="Everyone who can sign in to the CRM. Each person sees the desk for their role; admins see everything."
+            actions={
+              <Btn icon="plus" onClick={() => setAdding(true)}>
+                Add team member
+              </Btn>
+            }
+          />
+
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-3 border-b border-crm-border">
+            <Tabs
+              label="Team filters"
+              value={view}
+              onChange={setView}
+              tabs={(["all", "sales", "operations", "accounts", "admin", "inactive"] as const).map((v) => ({
+                id: v,
+                label: v === "all" ? "All" : v === "inactive" ? "Deactivated" : ROLE_LABEL[v],
+                count: rows ? all.filter((r) => inView(r, v)).length : null,
+              }))}
+            />
+            <SearchBox value={q} onChange={setQ} placeholder="Search name or email…" label="Search team" />
+          </div>
+
+          {rows === undefined ? (
+            <div className="grid place-items-center py-20">
+              <Spinner />
+            </div>
+          ) : shown.length === 0 ? (
+            <EmptyState
+              icon={q.trim() ? "search" : "users"}
+              title={q.trim() ? "No matches" : view === "inactive" ? "Nobody is deactivated" : "Nobody here yet"}
+              description={q.trim() ? "Try a different name or email." : "Add a team member to give them access."}
+            />
+          ) : (
+            <ul className="m-0 mt-1 list-none p-0">
+              {shown.map((r) => {
+                const st = status(r, now);
+                return (
+                  <li key={r._id} className="border-b border-crm-border last:border-b-0">
+                    <button
+                      type="button"
+                      onClick={() => open(r._id)}
+                      aria-current={selected === r._id ? "true" : undefined}
+                      className={cx(
+                        "flex min-h-[52px] w-full cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-crm-hover",
+                        selected === r._id && "bg-crm-hover",
+                        !r.active && "opacity-70",
+                        focusRing,
+                      )}
+                    >
+                      <Face name={r.name} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-[14px] text-crm-ink">{r.name}</span>
+                          {r.isMe && <span className="text-[12px] text-crm-ink-400">(you)</span>}
+                        </span>
+                        <span className="block truncate text-[12.5px] text-crm-ink-400">{r.email}</span>
+                      </span>
+                      <span className="hidden w-28 shrink-0 md:block">
+                        <Chip tone={ROLE_TONE[r.role]}>{ROLE_LABEL[r.role]}</Chip>
+                      </span>
+                      <span className="hidden w-40 shrink-0 text-[12.5px] text-crm-ink-400 lg:block">{r.lastLoginAt ? `Signed in ${agoText(r.lastLoginAt, now)}` : "Never signed in"}</span>
+                      <span className="w-[130px] shrink-0 text-right">
+                        <Chip tone={st.tone} dot>
+                          {st.label}
+                        </Chip>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      {selected && (
+        <SidePanel label="Team member" heading="Team member" onClose={() => open(null)}>
+          {rows === undefined ? (
+            <div className="grid place-items-center py-16">
+              <Spinner />
+            </div>
+          ) : openRow === null ? (
+            <p className="m-0 py-10 text-center text-[13px] text-crm-ink-400">This person isn&apos;t on the team any more.</p>
+          ) : (
+            <MemberPanel key={openRow._id} r={openRow} now={now} onDeleted={() => open(null)} />
+          )}
+        </SidePanel>
+      )}
+
+      {adding && (
+        <MemberDialog
+          member={null}
+          onClose={() => setAdding(false)}
+          onCreated={(info) => {
+            setAdding(false);
+            setCreated(info);
+          }}
+        />
+      )}
+      {created && <CreatedDialog info={created} onClose={() => setCreated(null)} />}
+    </div>
+  );
+}
+
+function MemberPanel({ r, now, onDeleted }: { r: Row; now: number; onDeleted: () => void }) {
+  const { token } = useSession();
+  const edit = useMutation(api.crm.auth.editStaff);
+  const signOut = useMutation(api.crm.auth.signOutEverywhere);
+  const welcome = useAction(api.crm.authNode.sendWelcome);
+  const [dialog, setDialog] = useState<"edit" | "password" | "delete" | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const member: Member = { _id: r._id, name: r.name, email: r.email, role: r.role, active: r.active, commissionRate: r.commissionRate, isMe: r.isMe };
+  const st = status(r, now);
+
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true);
+    setNote(null);
     try {
       await fn();
-      if (ok) setNotice(ok);
-      return true;
-    } catch (e) {
-      setErr(errorText(e));
-      return false;
+      setNote({ ok: true, text: ok });
+    } catch (err) {
+      const data = (err as { data?: unknown }).data;
+      setNote({ ok: false, text: typeof data === "string" ? data : "That didn't work. Try again." });
     }
+    setBusy(false);
   }
 
   return (
     <>
-      <PageHeader
-        title="Team"
-        sub={
-          tab === "performance"
-            ? "Who closed how many leads, what they booked, invoiced and earned."
-            : "Staff who can sign in to the CRM. Each role opens its own dashboard and only the pages it needs."
-        }
-        actions={
-          tab === "staff" && (
-            <Btn onClick={() => setAdding(true)}>
-              <Icon name="plus" size={14} strokeWidth={2.5} />
-              Add staff
-            </Btn>
-          )
-        }
-      />
-      <Tabs
-        value={tab}
-        onChange={setTab}
-        items={[
-          { id: "performance", label: "Performance" },
-          { id: "staff", label: "Staff accounts", badge: staff.length },
-        ]}
-      />
-      {tab === "performance" && <TeamAnalytics />}
-      {tab === "staff" && (
-      <>
-      {err && <Notice>{err}</Notice>}
-      {notice && <Notice tone="success">{notice}</Notice>}
-
-      <div className="overflow-x-auto rounded-xl border border-crm-border bg-crm-surface shadow-crm-xs">
-        <table className="w-full min-w-[640px] border-collapse text-[13px]">
-          <thead className="text-left text-xs text-crm-ink-600">
-            <tr className="border-b border-crm-border">
-              {["Name", "Email", "Role", "Commission", "Status", ""].map((h) => (
-                <th key={h} className="px-4 py-2.5 font-medium">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {staff.map((s) => (
-              <tr key={s._id} className="border-t border-crm-fill first:border-t-0">
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-2.5">
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-crm-fill text-[11px] font-semibold text-crm-ink-600">{initials(s.name)}</span>
-                    <span className="font-medium text-crm-ink">{s.name}</span>
-                    {s._id === me._id && <span className="text-xs text-crm-ink-400">(you)</span>}
-                  </div>
-                </td>
-                <td className="px-4 py-2.5 text-crm-ink-600">{s.email}</td>
-                <td className="px-4 py-2.5">
-                  <SelectInput
-                    value={s.role}
-                    disabled={s._id === me._id}
-                    onChange={(e) => run(() => updateStaff({ token, staffId: s._id, role: e.target.value as Role, active: s.active }))}
-                    size="sm"
-                    className="!w-36"
-                    aria-label="Role"
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </SelectInput>
-                </td>
-                <td className="px-4 py-2.5">
-                  <div className="flex w-24 items-center rounded-lg border border-crm-border bg-crm-surface shadow-crm-xs focus-within:border-crm-accent">
-                    <input
-                      key={s.commissionRate ?? 0}
-                      type="number"
-                      min={0}
-                      max={100}
-                      step={0.5}
-                      defaultValue={s.commissionRate ?? 0}
-                      aria-label={`Commission % for ${s.name}`}
-                      className="h-8 w-full min-w-0 bg-transparent px-2.5 text-[13px] tabular-nums text-crm-ink outline-none"
-                      onBlur={(e) => {
-                        const n = Number(e.target.value);
-                        if (Number.isFinite(n) && n !== (s.commissionRate ?? 0)) {
-                          void run(() => updateStaff({ token, staffId: s._id, role: s.role, active: s.active, commissionRate: n }), `Commission for ${s.name} set to ${n}%.`);
-                        }
-                      }}
-                    />
-                    <span className="pr-2.5 text-xs text-crm-ink-400">%</span>
-                  </div>
-                </td>
-                <td className="px-4 py-2.5">
-                  <Chip className={s.active ? "border-crm-green-bg bg-crm-green-bg text-crm-green-fg" : "border-crm-fill bg-crm-fill text-crm-ink-600"}>
-                    {s.active ? "Active" : "Disabled"}
-                  </Chip>
-                </td>
-                <td className="px-4 py-2.5 text-right">
-                  {s._id !== me._id && (
-                    <div className="flex justify-end gap-2">
-                      <Btn size="sm" variant="secondary" onClick={() => setResetFor({ id: s._id, name: s.name })}>
-                        Reset password
-                      </Btn>
-                      <Btn
-                        size="sm"
-                        variant={s.active ? "danger" : "secondary"}
-                        onClick={() => run(() => updateStaff({ token, staffId: s._id, role: s.role, active: !s.active }))}
-                      >
-                        {s.active ? "Disable" : "Enable"}
-                      </Btn>
-                      <Btn
-                        size="sm"
-                        variant="ghost"
-                        className="!w-8 !px-0 text-crm-ink-600 hover:!bg-crm-red-bg hover:!text-crm-red-fg"
-                        title={`Delete ${s.name}`}
-                        aria-label={`Delete ${s.name}`}
-                        onClick={() => setDeleteFor({ id: s._id, name: s.name })}
-                      >
-                        <Icon name="trash" size={14} />
-                      </Btn>
-                    </div>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="flex items-center gap-3">
+        <Face name={r.name} size="size-10" className="rounded-[10px] text-[13px]" />
+        <div className="min-w-0">
+          <h2 className="m-0 truncate text-[17px] font-semibold tracking-tight text-crm-ink">
+            {r.name}
+            {r.isMe && <span className="ms-1.5 text-[13px] font-normal text-crm-ink-400">(you)</span>}
+          </h2>
+          <div className="mt-0.5 flex gap-1.5">
+            <Chip tone={ROLE_TONE[r.role]}>{ROLE_LABEL[r.role]}</Chip>
+            <Chip tone={st.tone} dot>
+              {st.label}
+            </Chip>
+          </div>
+        </div>
       </div>
 
-      <Panel title="Roles">
-        <dl className="m-0 grid gap-x-6 gap-y-3 sm:grid-cols-3">
-          {ROLES.map((r) => (
-            <div key={r.id} className="flex flex-col gap-0.5">
-              <dt className="text-[13px] font-medium text-crm-ink">{r.label}</dt>
-              <dd className="m-0 text-xs text-crm-ink-600">{r.desc}</dd>
-            </div>
-          ))}
-        </dl>
-      </Panel>
-      </>
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <Btn variant="outline" icon="note" onClick={() => setDialog("edit")}>
+          Edit
+        </Btn>
+        <Btn variant="outline" icon="shield" onClick={() => setDialog("password")}>
+          {r.isMe ? "Change password" : "Set password"}
+        </Btn>
+      </div>
+
+      {note && (
+        <div className="mt-3">
+          {note.ok ? (
+            <p role="status" className="m-0 flex items-center gap-1.5 text-[12.5px] text-crm-green-fg">
+              <Icon name="check" size={14} /> {note.text}
+            </p>
+          ) : (
+            <Notice>{note.text}</Notice>
+          )}
+        </div>
       )}
 
-      <Modal open={adding} onClose={() => setAdding(false)} title="Add staff member">
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            const ok = await run(
-              () =>
-                createStaff({
-                  token,
-                  name: String(f.get("name")),
-                  email: String(f.get("email")),
-                  role: String(f.get("role")) as Role,
-                  password: String(f.get("password")),
-                }),
-              "Staff member added — share their password with them securely.",
-            );
-            if (ok) setAdding(false);
-          }}
-        >
-          <Field label="Name">{(id) => <TextInput id={id} name="name" required />}</Field>
-          <Field label="Email (used to sign in)">{(id) => <TextInput id={id} name="email" type="email" required />}</Field>
-          <Field label="Role">
-            {(id) => (
-              <SelectInput id={id} name="role" defaultValue="sales">
-                {ROLES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label} — {r.desc}
-                  </option>
-                ))}
-              </SelectInput>
-            )}
-          </Field>
-          <Field label="Temporary password" hint="At least 10 characters.">
-            {(id) => <TextInput id={id} name="password" type="text" minLength={10} required autoComplete="new-password" />}
-          </Field>
-          {err && <Notice>{err}</Notice>}
-          <div className="flex justify-end gap-2 border-t border-crm-fill pt-4">
-            <Btn variant="secondary" onClick={() => setAdding(false)}>
-              Cancel
-            </Btn>
-            <Btn type="submit">Add</Btn>
-          </div>
-        </form>
-      </Modal>
+      <div className="mt-5">
+        <Section title="Access">
+          <Facts
+            rows={[
+              ["Email", r.email],
+              ["Role", `${ROLE_LABEL[r.role]}: ${ROLE_HELP[r.role]}`],
+              ["Commission", r.role === "sales" && r.commissionRate !== null ? `${r.commissionRate}% of booked value` : ""],
+              ["Last sign-in", r.lastLoginAt ? `${dateTimeLabel(r.lastLoginAt)} (${agoText(r.lastLoginAt, now)})` : "Never"],
+              ["Signed in now", r.signedIn ? "Yes" : "No"],
+              ["Welcome email", r.welcomedAt ? `Sent ${agoText(r.welcomedAt, now)}` : "Not sent"],
+              ["Added", dateTimeLabel(r.createdAt)],
+            ]}
+          />
+        </Section>
 
-      <Modal
-        open={deleteFor !== null}
-        onClose={() => setDeleteFor(null)}
-        title={`Delete ${deleteFor?.name ?? ""}?`}
-        footer={
-          <>
-            <Btn variant="secondary" onClick={() => setDeleteFor(null)}>
-              Cancel
-            </Btn>
-            <Btn
-              variant="danger"
-              disabled={deleting}
-              onClick={async () => {
-                if (!deleteFor) return;
-                setDeleting(true);
-                const ok = await run(() => removeStaff({ token, staffId: deleteFor.id }), `${deleteFor.name} was deleted.`);
-                setDeleting(false);
-                if (ok) setDeleteFor(null);
-              }}
-            >
-              {deleting ? "Deleting…" : "Delete permanently"}
-            </Btn>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <p className="m-0 text-sm text-crm-ink-600">
-            This removes <strong className="text-crm-ink">{deleteFor?.name}</strong>&apos;s account and signs them out everywhere. Leads they own become
-            unassigned; their notes and calls stay on each lead&apos;s timeline. This can&apos;t be undone — use <em>Disable</em> instead if they might come back.
-          </p>
-          {err && <Notice>{err}</Notice>}
-        </div>
-      </Modal>
+        {!r.isMe && (
+          <Section title="Actions">
+            <div className="flex flex-col gap-2">
+              {r.active && (
+                <Btn
+                  variant="outline"
+                  icon="mail"
+                  disabled={busy}
+                  onClick={() => void run(() => welcome({ token, staffId: r._id, welcomeUrl: `${window.location.origin}/crm/login` }), `Sign-in link emailed to ${r.email}.`)}
+                >
+                  {r.welcomedAt ? "Resend sign-in email" : "Email sign-in link"}
+                </Btn>
+              )}
+              {r.signedIn && (
+                <Btn variant="outline" icon="logout" disabled={busy} onClick={() => void run(() => signOut({ token, staffId: r._id }), "Signed out on every device.")}>
+                  Sign out everywhere
+                </Btn>
+              )}
+              <Btn
+                variant="outline"
+                icon={r.active ? "x" : "check"}
+                disabled={busy}
+                onClick={() =>
+                  void run(
+                    () => edit({ token, staffId: r._id, name: r.name, email: r.email, role: r.role, active: !r.active, commissionRate: r.commissionRate }),
+                    r.active ? "Deactivated. They can't sign in until you turn them back on." : "Reactivated. They can sign in again.",
+                  )
+                }
+              >
+                {r.active ? "Deactivate" : "Reactivate"}
+              </Btn>
+              <Btn variant="ghost" icon="trash" disabled={busy} onClick={() => setDialog("delete")} className="text-crm-red-fg hover:bg-crm-red-bg hover:text-crm-red-fg">
+                Remove from team
+              </Btn>
+            </div>
+          </Section>
+        )}
+      </div>
 
-      <Modal open={resetFor !== null} onClose={() => setResetFor(null)} title={`Reset password · ${resetFor?.name ?? ""}`}>
-        <form
-          className="flex flex-col gap-3"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!resetFor) return;
-            const f = new FormData(e.currentTarget);
-            const ok = await run(
-              () => resetPassword({ token, staffId: resetFor.id, password: String(f.get("password")) }),
-              `Password reset for ${resetFor.name}. They've been signed out everywhere.`,
-            );
-            if (ok) setResetFor(null);
+      {dialog === "edit" && <MemberDialog member={member} onClose={() => setDialog(null)} />}
+      {dialog === "password" && <PasswordDialog member={member} onClose={() => setDialog(null)} />}
+      {dialog === "delete" && (
+        <DeleteDialog
+          member={member}
+          onClose={() => setDialog(null)}
+          onDeleted={() => {
+            setDialog(null);
+            onDeleted();
           }}
-        >
-          <Field label="New password" hint="At least 10 characters.">
-            {(id) => <TextInput id={id} name="password" type="text" minLength={10} required autoComplete="new-password" />}
-          </Field>
-          {err && <Notice>{err}</Notice>}
-          <div className="flex justify-end gap-2 border-t border-crm-fill pt-4">
-            <Btn variant="secondary" onClick={() => setResetFor(null)}>
-              Cancel
-            </Btn>
-            <Btn type="submit">Reset</Btn>
-          </div>
-        </form>
-      </Modal>
+        />
+      )}
     </>
   );
 }

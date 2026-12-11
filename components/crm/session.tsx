@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
 import type { Id } from "@/convex/_generated/dataModel";
-import type { Role } from "@/lib/crm/constants";
+import type { Role } from "@/lib/crm/roles";
 
 const KEY = "movera_crm_token";
 const listeners = new Set<() => void>();

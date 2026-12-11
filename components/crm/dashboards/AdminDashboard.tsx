@@ -4,228 +4,208 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { PageHeader } from "@/components/crm/CrmShell";
-import { Icon } from "@/components/crm/icons";
-import { useSession } from "@/components/crm/session";
-import { BigStat, Chip, HeroStat, Loading, Panel, Stat, linkBtn, panelLink } from "@/components/crm/ui";
-import { LEAD_STATUSES, jobStatusMeta, leadStatusMeta, slotMeta } from "@/lib/crm/constants";
-import { addDays, money, timeAgo } from "@/lib/crm/format";
-import { useClock } from "@/lib/crm/useClock";
-import { BarRow, List, Nothing, Row, greeting, mins, todayLabel } from "./shared";
+import { startOfToday, startOfWeek } from "@/lib/crm/format";
+import type { Desk } from "@/lib/crm/roles";
+import { Icon, type IconName } from "../icons";
+import { useSession } from "../session";
+import { Chip, Columns, Face, Page, SectionHead, StatCards, cx, focusRing, press, rowClass, type Tone } from "../ui";
+import { EmptyLine, Greeting, Split } from "./parts";
+import { monthShort, useAccountsDashboard } from "./useAccountsDashboard";
+import { audCents } from "@/lib/quote";
+import { agoText } from "@/lib/crm/format";
+import { useNow } from "@/lib/crm/useNow";
+import { melbourneMidnight, melbourneToday } from "@/lib/melbourne";
+import type { FunctionReturnType } from "convex/server";
 
-/** Business overview for admins: revenue, pipeline, team performance, ops health. */
+/** Admin: the whole business on one page, with a door into each desk. */
 export function AdminDashboard({ switcher }: { switcher?: ReactNode }) {
-  const { token, me } = useSession();
-  const { now, today } = useClock();
-  const data = useQuery(api.crm.dashboard.overview, { token, today, weekEnd: addDays(today, 6), now });
+  const { token } = useSession();
+  const counts = useQuery(api.crm.leads.counts, { token, todayStart: startOfToday(), weekStart: startOfWeek() });
+  const money = useAccountsDashboard();
+  const now = useNow();
+  const today = melbourneToday(now);
+  const o = useQuery(api.crm.overview.admin, { token, today, monthStart: melbourneMidnight(`${today.slice(0, 7)}-01`) });
+  const num = (n: number | undefined) => (n === undefined ? "–" : String(n));
+  const aud = (n: number | undefined) => (n === undefined ? "–" : audCents(n));
+  const fmt = (n: number | undefined) => (n === undefined ? "–" : counts && n >= counts.cap ? `${counts.cap}+` : String(n));
 
-  if (!data) return <Loading />;
-  const pipelineMax = Math.max(1, ...LEAD_STATUSES.map((s) => data.statusCounts[s.id] ?? 0));
-  const pipelineTotal = Object.values(data.statusCounts).reduce((a, b) => a + b, 0);
-  const sources = Object.entries(data.sourceCounts).sort((a, b) => b[1] - a[1]);
-  const maxSource = Math.max(1, ...sources.map(([, n]) => n));
-  const maxLost = Math.max(1, ...data.lostReasons.map(([, n]) => n));
-  const delta = data.revenueLastMonth ? Math.round(((data.revenueMonth - data.revenueLastMonth) / data.revenueLastMonth) * 100) : null;
-
-  const attention = [
-    data.overdueFollowUps ? `${data.overdueFollowUps} overdue follow-up${data.overdueFollowUps === 1 ? "" : "s"}` : null,
-    data.unassignedJobs ? `${data.unassignedJobs} job${data.unassignedJobs === 1 ? "" : "s"} need crew` : null,
-    data.readyToSchedule ? `${data.readyToSchedule} booked move${data.readyToSchedule === 1 ? "" : "s"} to schedule` : null,
-  ].filter(Boolean);
+  const desks: { desk: Desk; title: string; icon: IconName; tone: Tone; lines: [string, string][] }[] = [
+    {
+      desk: "sales",
+      title: "Sales",
+      icon: "inbox",
+      tone: "blue",
+      lines: [
+        ["Leads today", fmt(counts?.today)],
+        ["Leads this week", fmt(counts?.week)],
+        ["Win rate (90 days)", o ? (o.winRate.quoted ? `${Math.round((o.winRate.won / o.winRate.quoted) * 100)}% · ${o.winRate.won}/${o.winRate.quoted}` : "–") : "–"],
+      ],
+    },
+    {
+      desk: "operations",
+      title: "Operations",
+      icon: "truck",
+      tone: "violet",
+      lines: [
+        ["Jobs today", o ? `${o.jobsToday}${o.crewToday ? ` · ${o.crewToday} crew` : ""}` : "–"],
+        ["Needs scheduling", num(o?.needsCrew)],
+        ["Trucks out today", num(o?.trucksOut)],
+      ],
+    },
+    {
+      desk: "accounts",
+      title: "Accounts",
+      icon: "receipt",
+      tone: "green",
+      lines: [
+        ["Outstanding", aud(money?.outstanding.amount)],
+        ["Overdue", aud(money?.overdue.amount)],
+        ["Payouts due", aud(money?.payoutsDue.amount)],
+      ],
+    },
+  ];
 
   return (
-    <>
-      <PageHeader
-        title={greeting(now, me.name)}
-        sub={[todayLabel(now), ...(attention.length ? attention : ["Nothing needs attention"])].join(" · ")}
-        actions={
+    <Page>
+      <Greeting description="Here's the whole business today." actions={switcher} />
+
+      <div className="mt-7">
+        <StatCards
+          stats={[
+            { label: "Revenue this month", value: aud(money?.revenue[money.revenue.length - 1]?.amount), icon: "dollar", href: "/crm/reports", since: "Completed jobs, ex platform fee" },
+            { label: "Jobs booked this month", value: num(o?.bookedThisMonth.count), icon: "truck", href: "/crm/jobs", since: o ? `${audCents(o.bookedThisMonth.value)} in quotes` : undefined },
+            { label: "Leads this week", value: fmt(counts?.week), icon: "inbox", href: "/crm/leads" },
+            { label: "Owed to us", value: aud(money?.outstanding.amount), icon: "receipt", href: "/crm/invoices?view=outstanding", since: money ? `${money.outstanding.count} unpaid ${money.outstanding.count === 1 ? "invoice" : "invoices"}` : undefined },
+          ]}
+        />
+      </div>
+
+      <section aria-label="Desks" className="mt-8 grid gap-3 md:grid-cols-3">
+        {desks.map((d) => (
+          <Link
+            key={d.desk}
+            href={`/crm?view=${d.desk}`}
+            scroll={false}
+            className={cx("group flex flex-col gap-3 rounded-xl bg-crm-surface p-4 ring-1 ring-crm-border hover:ring-crm-line", press, focusRing)}
+          >
+            <span className="flex items-center gap-2.5">
+              <Chip tone={d.tone}>
+                <Icon name={d.icon} size={13} />
+                {d.title}
+              </Chip>
+              <span className="ms-auto flex items-center gap-1 text-[12.5px] text-crm-ink-400 group-hover:text-crm-ink">
+                Open desk <Icon name="arrowRight" size={13} className="transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </span>
+            <ul className="m-0 list-none p-0">
+              {d.lines.map(([k, v]) => (
+                <li key={k} className="flex h-8 items-center justify-between text-[13px]">
+                  <span className="text-crm-ink-400">{k}</span>
+                  <span className="font-medium tabular-nums text-crm-ink">{v}</span>
+                </li>
+              ))}
+            </ul>
+          </Link>
+        ))}
+      </section>
+
+      <Split
+        main={
           <>
-            {switcher}
-            <Link href="/crm/team" className={`${linkBtn} h-9`}>
-              <Icon name="shield" size={15} />
-              Team
-            </Link>
+            <section aria-label="Revenue">
+              <SectionHead title="Revenue by month" href="/crm/reports" linkLabel="Reports" />
+              <Columns data={(money?.revenue ?? []).map((r) => ({ label: monthShort(r.key), value: r.amount }))} format={(n) => (n >= 1000 ? `$${Math.round(n / 100) / 10}k` : `$${Math.round(n)}`)} height={180} />
+            </section>
+
+            <section aria-label="Team">
+              <SectionHead title="Team this month" count={o?.team.length} href="/crm/team" linkLabel="Manage team" />
+              {!o ? <EmptyLine>Loading…</EmptyLine> : <Team rows={o.team} />}
+            </section>
           </>
         }
+        side={
+          <section aria-label="Activity">
+            <SectionHead title="Activity" />
+            {!o ? <EmptyLine>Loading…</EmptyLine> : o.activity.length === 0 ? <EmptyLine>Nothing has happened yet.</EmptyLine> : <Activity events={o.activity} now={now} />}
+          </section>
+        }
       />
+    </Page>
+  );
+}
 
-      <section aria-label="Revenue" className="grid grid-cols-1 gap-3 md:grid-cols-3">
-        <HeroStat
-          label="Booked this month"
-          value={money(data.revenueMonth)}
-          sub={`${data.bookedMonth} move${data.bookedMonth === 1 ? "" : "s"} · ${
-            delta === null ? `${money(data.revenueLastMonth)} last month` : `${delta >= 0 ? "+" : ""}${delta}% vs last month`
-          }`}
-        />
-        <BigStat label="Open pipeline" value={money(data.pipelineValue)} sub={`${data.unownedOpen} open lead${data.unownedOpen === 1 ? "" : "s"} with no owner`} tone={data.unownedOpen ? "warn" : "default"} />
-        <BigStat label="Quotes awaiting reply" value={money(data.openQuotesValue)} sub={`${data.openQuotes} quote${data.openQuotes === 1 ? "" : "s"} sent`} tone={data.openQuotes ? "warn" : "default"} />
-      </section>
+type Overview = FunctionReturnType<typeof api.crm.overview.admin>;
+type TeamRow = Overview["team"][number];
 
-      <section aria-label="Key numbers" className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="New leads today" value={data.newToday} sub={`${data.new7} this week · ${data.new30} in 30 days`} />
-        <Stat label="Not contacted" value={data.uncontacted} sub={data.uncontacted ? "Still in New" : "All contacted"} tone={data.uncontacted ? "warn" : "good"} />
-        <Stat label="Win rate · 30 days" value={data.conversionRate === null ? "—" : `${data.conversionRate}%`} sub={`${data.booked30} booked · ${money(data.bookedValue30)}`} />
-        <Stat label="Avg first response" value={mins(data.avgResponseMins)} sub="Lead → first contact" />
-        <Stat label="Jobs this week" value={data.jobsWeek} sub={`${data.jobsToday} today`} />
-        <Stat label="Need crew" value={data.unassignedJobs} sub={data.unassignedJobs ? "Next 7 days" : "All crewed"} tone={data.unassignedJobs ? "warn" : "good"} />
-        <Stat label="Ready to schedule" value={data.readyToSchedule} sub="Booked, no job yet" tone={data.readyToSchedule ? "warn" : "good"} />
-        <Stat label="Overdue follow-ups" value={data.overdueFollowUps} sub={data.overdueFollowUps ? "Across the team" : "On track"} tone={data.overdueFollowUps ? "warn" : "good"} />
-      </section>
+const ROLE_TONE: Record<string, Tone> = { admin: "grey", sales: "blue", operations: "violet", accounts: "green" };
+const ROLE_LABEL: Record<string, string> = { admin: "Admin", sales: "Sales", operations: "Operations", accounts: "Accounts" };
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Panel
-          title="Sales pipeline"
-          sub={`${pipelineTotal} lead${pipelineTotal === 1 ? "" : "s"}`}
-          actions={
-            <Link href="/crm/sales" className={panelLink}>
-              Open sales →
-            </Link>
-          }
-        >
-          <div className="flex flex-col gap-0.5">
-            {LEAD_STATUSES.map((s) => (
-              <BarRow key={s.id} label={s.label} dot={s.dot} bar={s.dot} value={data.statusCounts[s.id] ?? 0} max={pipelineMax} href={`/crm/sales?status=${s.id}`} />
-            ))}
-          </div>
-        </Panel>
+/** What each person did this month, in their desk's terms. */
+function summary(r: TeamRow) {
+  const parts = [
+    r.leadsAdded && plural(r.leadsAdded, "lead added", "leads added"),
+    r.quotesSent && plural(r.quotesSent, "quote sent", "quotes sent"),
+    r.won && `${r.won} won (${audCents(r.wonValue)})`,
+    r.jobsScheduled && plural(r.jobsScheduled, "job scheduled", "jobs scheduled"),
+    r.invoicesMade && plural(r.invoicesMade, "invoice", "invoices"),
+    r.paymentsRecorded && plural(r.paymentsRecorded, "payment recorded", "payments recorded"),
+    r.payoutsMade && plural(r.payoutsMade, "payout", "payouts"),
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : "No activity yet this month";
+}
+const activity = (r: TeamRow) => r.leadsAdded + r.quotesSent + r.won * 3 + r.jobsScheduled + r.invoicesMade + r.paymentsRecorded + r.payoutsMade;
 
-        <Panel
-          title="Team performance"
-          sub="Leads received in the last 30 days, by owner"
-          actions={
-            <Link href="/crm/team" className={panelLink}>
-              Manage →
-            </Link>
-          }
-        >
-          {data.team.length === 0 ? (
-            <Nothing>No leads in the last 30 days.</Nothing>
-          ) : (
-            <div className="-mx-5 overflow-x-auto">
-              <table className="w-full min-w-[440px] border-collapse text-[13px]">
-                <thead className="text-left text-xs text-crm-ink-600">
-                  <tr className="border-b border-crm-fill">
-                    {["Owner", "Leads", "Booked", "Win rate", "Value"].map((h, i) => (
-                      <th key={h} className={`px-5 pb-2 font-medium ${i ? "text-right" : ""}`}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.team.map((r) => (
-                    <tr key={r.id} className="border-t border-crm-fill first:border-t-0">
-                      <td className={`px-5 py-2 ${r.id === "none" ? "text-crm-amber-fg" : "font-medium text-crm-ink"}`}>{r.name}</td>
-                      <td className="px-5 py-2 text-right tabular-nums text-crm-ink">{r.leads}</td>
-                      <td className="px-5 py-2 text-right tabular-nums text-crm-ink">{r.booked}</td>
-                      <td className="px-5 py-2 text-right tabular-nums text-crm-ink-600">{r.winRate === null ? "—" : `${r.winRate}%`}</td>
-                      <td className="px-5 py-2 text-right font-semibold tabular-nums text-crm-ink">{money(r.value)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Panel>
-      </div>
+function Team({ rows }: { rows: TeamRow[] }) {
+  if (rows.length === 0) return <EmptyLine>No active staff.</EmptyLine>;
+  const sorted = [...rows].sort((a, b) => b.wonValue - a.wonValue || activity(b) - activity(a) || a.name.localeCompare(b.name));
+  return (
+    <ul className="m-0 list-none p-0">
+      {sorted.map((r) => (
+        <li key={r.id} className={rowClass}>
+          <Face name={r.name} />
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2">
+              <span className="truncate text-[14px] text-crm-ink">{r.name}</span>
+              <Chip tone={ROLE_TONE[r.role] ?? "grey"}>{ROLE_LABEL[r.role] ?? r.role}</Chip>
+            </span>
+            <span className={cx("block truncate text-[12.5px]", activity(r) ? "text-crm-ink-600" : "text-crm-ink-400")}>{summary(r)}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Panel
-          title="Today's jobs"
-          sub={`${data.jobsToday} scheduled`}
-          className="xl:col-span-2"
-          actions={
-            <Link href="/crm/operations" className={panelLink}>
-              Schedule →
-            </Link>
-          }
-        >
-          {data.todayJobs.length === 0 ? (
-            <Nothing>No jobs today.</Nothing>
-          ) : (
-            <List>
-              {data.todayJobs.map((j) => {
-                const slot = slotMeta(j.timeSlot);
-                const st = jobStatusMeta(j.status);
-                return (
-                  <Row
-                    key={j._id}
-                    lead={
-                      <div className="flex w-[74px] shrink-0 flex-col items-center rounded-lg bg-crm-fill py-1.5">
-                        <span className="text-[11px] font-medium text-crm-ink-600">{slot.label.split(" ")[0]}</span>
-                        <span className="text-[13px] font-semibold tabular-nums text-crm-ink">{slot.window}</span>
-                      </div>
-                    }
-                    title={j.customerName}
-                    sub={`${j.pickupAddress} · ${j.assignees ? `${j.assignees} assigned` : "no crew yet"}`}
-                    trail={<Chip className={j.assignees ? st.chip : "border-crm-red-bg bg-crm-red-bg text-crm-red-fg"}>{j.assignees ? st.label : "Unassigned"}</Chip>}
-                  />
-                );
-              })}
-            </List>
-          )}
-        </Panel>
+const EVENT_ICON: Record<Overview["activity"][number]["kind"], IconName> = {
+  lead: "inbox",
+  quote: "send",
+  deposit: "card",
+  schedule: "calendar",
+  paid: "check",
+  payout: "wallet",
+};
 
-        <Panel title="Why deals were lost" sub="Last 30 days">
-          {data.lostReasons.length === 0 ? (
-            <Nothing>No lost leads in the last 30 days.</Nothing>
-          ) : (
-            <div className="flex flex-col gap-0.5">
-              {data.lostReasons.map(([r, n]) => (
-                <BarRow key={r} label={r} value={n} max={maxLost} bar="bg-crm-red" labelWidth={140} />
-              ))}
-            </div>
-          )}
-        </Panel>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-        <Panel title="Lead sources" sub="Last 30 days">
-          {sources.length === 0 ? (
-            <Nothing>No leads in the last 30 days.</Nothing>
-          ) : (
-            <div className="flex flex-col gap-0.5">
-              {sources.map(([src, n]) => (
-                <BarRow key={src} label={<span className="capitalize">{src.replace(/-/g, " ")}</span>} value={n} max={maxSource} labelWidth={120} />
-              ))}
-            </div>
-          )}
-        </Panel>
-
-        <Panel
-          title="Latest leads"
-          className="xl:col-span-2"
-          actions={
-            <Link href="/crm/sales?view=table" className={panelLink}>
-              All leads →
-            </Link>
-          }
-        >
-          {data.recentLeads.length === 0 ? (
-            <Nothing>No leads yet.</Nothing>
-          ) : (
-            <List>
-              {data.recentLeads.map((l) => {
-                const s = leadStatusMeta(l.status);
-                return (
-                  <Row
-                    key={l._id}
-                    href={`/crm/sales?lead=${l._id}`}
-                    title={l.name}
-                    sub={l.movingFrom || "—"}
-                    trail={
-                      <>
-                        <Chip className={s.chip}>{s.label}</Chip>
-                        <span className="w-16 text-right text-xs text-crm-ink-400">{timeAgo(l._creationTime, now)}</span>
-                      </>
-                    }
-                  />
-                );
-              })}
-            </List>
-          )}
-        </Panel>
-      </div>
-    </>
+function Activity({ events, now }: { events: Overview["activity"]; now: number }) {
+  return (
+    <ul className="m-0 list-none p-0">
+      {events.map((e) => (
+        <li key={e.key} className="border-b border-crm-border last:border-b-0">
+          <Link href={e.href} className={cx("flex items-start gap-3 rounded-md py-2.5 hover:bg-crm-hover", focusRing)}>
+            <span className={cx("mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg", e.kind === "paid" ? "bg-crm-green-bg text-crm-green-fg" : "bg-crm-fill text-crm-ink-600")}>
+              <Icon name={EVENT_ICON[e.kind]} size={14} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13.5px] text-crm-ink">{e.title}</span>
+              <span className="block truncate text-[12px] text-crm-ink-400">
+                {e.detail}
+                {e.detail && " · "}
+                {agoText(e.at, now)}
+              </span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

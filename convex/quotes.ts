@@ -25,7 +25,7 @@ export const submit = mutation({
  * Next value of a named counter. Mutations are serializable transactions, so
  * concurrent submissions cannot be handed the same reference number.
  */
-async function nextReference(ctx: MutationCtx, name: string, start: number) {
+export async function nextReference(ctx: MutationCtx, name: string, start: number) {
   const counter = await ctx.db
     .query("counters")
     .withIndex("by_name", (q) => q.eq("name", name))

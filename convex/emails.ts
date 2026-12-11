@@ -26,6 +26,8 @@ export async function sendEmail(payload: {
   subject: string;
   html: string;
   replyTo?: string;
+  /** Base64 file contents. */
+  attachments?: { filename: string; content: string }[];
 }) {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) {
@@ -42,6 +44,7 @@ export async function sendEmail(payload: {
       subject: payload.subject,
       html: payload.html,
       ...(payload.replyTo ? { reply_to: payload.replyTo } : {}),
+      ...(payload.attachments?.length ? { attachments: payload.attachments } : {}),
     }),
   });
   if (!response.ok) {

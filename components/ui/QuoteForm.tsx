@@ -6,7 +6,8 @@ import { ConvexClientProvider } from "@/app/ConvexClientProvider";
 import { api } from "@/convex/_generated/api";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Input, Label } from "@/components/ui/Input";
+import { Input, Label, fieldBase } from "@/components/ui/Input";
+import { SuburbField } from "@/components/ui/SuburbField";
 import { melbourneDate, useMelbourneToday } from "@/lib/dates";
 import { checkPhoneValidity, isValidAuPhone, PHONE_ERROR } from "@/lib/phone";
 
@@ -77,13 +78,13 @@ function QuoteFormInner({ defaultLocation = "" }: { defaultLocation?: string }) 
           <Label htmlFor="quote-moving-from" className="text-xs uppercase tracking-wide">
             Moving from
           </Label>
-          <Input
+          <SuburbField
             id="quote-moving-from"
             name="movingFrom"
-            placeholder="Suburb"
+            placeholder="Start typing your suburb"
             defaultValue={defaultLocation}
             required
-            className="bg-white"
+            inputClassName={`${fieldBase} rounded-pill bg-white`}
           />
         </div>
         <div className="grid gap-1.5">

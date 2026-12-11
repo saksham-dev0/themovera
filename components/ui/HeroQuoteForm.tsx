@@ -1,20 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
-import { melbourneSuburbs } from "@/app/data/suburbs";
+import { useState } from "react";
+import { SuburbField } from "@/components/ui/SuburbField";
 
 export function HeroQuoteForm() {
   const router = useRouter();
   const [value, setValue] = useState("");
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  const matches = useMemo(() => {
-    const query = value.trim().toLowerCase();
-    if (!query) return [];
-    return melbourneSuburbs.filter((s) => s.toLowerCase().includes(query)).slice(0, 6);
-  }, [value]);
 
   function goToQuote(suburb: string) {
     const params = suburb.trim() ? `?from=${encodeURIComponent(suburb.trim())}` : "";
@@ -27,18 +19,16 @@ export function HeroQuoteForm() {
   }
 
   return (
-    <div ref={containerRef} className="relative bg-white rounded-md shadow-floating p-2 w-full max-w-[520px]">
+    <div className="relative bg-white rounded-md shadow-floating p-2 w-full max-w-[520px]">
       <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch gap-2">
-        <input
+        <SuburbField
           value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onValueChange={setValue}
+          onPick={goToQuote}
           placeholder="Where are you moving from?"
-          className="flex-1 min-w-0 border-none outline-none px-5 py-3.5 font-sans text-[15px] text-ink-800 bg-transparent placeholder:text-ink-400"
+          aria-label="Where are you moving from?"
+          wrapperClassName="flex-1 min-w-0 [&>ul]:mt-3"
+          inputClassName="w-full min-w-0 border-none outline-none px-5 py-3.5 font-sans text-[15px] text-ink-800 bg-transparent placeholder:text-ink-400"
         />
         <button
           type="submit"
@@ -47,27 +37,6 @@ export function HeroQuoteForm() {
           Get a Quote →
         </button>
       </form>
-
-      {open && matches.length > 0 && (
-        <ul className="absolute left-2 right-2 top-full mt-2 bg-white border border-border rounded-md shadow-floating overflow-hidden z-10 py-1">
-          {matches.map((suburb) => (
-            <li key={suburb}>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  setValue(suburb);
-                  setOpen(false);
-                  goToQuote(suburb);
-                }}
-                className="w-full text-left px-5 py-2.5 text-[15px] text-ink-800 hover:bg-gray-100 transition-colors"
-              >
-                {suburb}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }

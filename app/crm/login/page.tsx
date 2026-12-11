@@ -43,7 +43,7 @@ export default function CrmLogin() {
           <form onSubmit={submit} className="animate-crm-pop flex w-full max-w-[360px] flex-col gap-5">
             <div className="flex flex-col gap-1">
               <h1 className="m-0 text-2xl font-semibold tracking-tight text-crm-ink">Welcome back</h1>
-              <p className="m-0 text-sm text-crm-ink-400">Sign in to manage leads, quotes and scheduling.</p>
+              <p className="m-0 text-sm text-crm-ink-400">Sign in to your workspace.</p>
             </div>
             <Field label="Email">
               {(id) => <TextInput id={id} name="email" type="email" autoComplete="username" placeholder="you@movera.com.au" required />}
@@ -52,7 +52,7 @@ export default function CrmLogin() {
               {(id) => <TextInput id={id} name="password" type="password" autoComplete="current-password" placeholder="••••••••" required />}
             </Field>
             {error && <Notice>{error}</Notice>}
-            <Btn type="submit" disabled={busy} className="w-full">
+            <Btn type="submit" disabled={busy} className="h-9 w-full">
               {busy ? "Signing in…" : "Sign in"}
             </Btn>
             <p className="m-0 text-center text-xs text-crm-ink-400">Staff only. Ask an admin if you need an account.</p>
@@ -69,9 +69,9 @@ export default function CrmLogin() {
           />
           <span className="relative w-fit rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-medium">Movera CRM</span>
           <div className="relative flex flex-col gap-6">
-            <h2 className="m-0 max-w-md text-[32px] font-semibold leading-[1.15] tracking-tight">Every lead, quote and move in one place.</h2>
+            <h2 className="m-0 max-w-md text-[32px] font-semibold leading-[1.15] tracking-tight">One workspace, built around your role.</h2>
             <ul className="m-0 flex list-none flex-col gap-3 p-0 text-sm text-white/85">
-              {["Assign and follow up on new enquiries", "Build quotes and send them in minutes", "Schedule crews and trucks on one calendar"].map((t) => (
+              {["Sales: leads, quotes and follow-ups", "Operations: jobs, crews and trucks", "Accounts: invoices, payments and payouts"].map((t) => (
                 <li key={t} className="flex items-center gap-2.5">
                   <span className="grid h-5 w-5 place-items-center rounded-full bg-white/15">
                     <Icon name="check" size={12} strokeWidth={3} />

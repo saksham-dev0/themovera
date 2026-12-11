@@ -4,11 +4,15 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { melbourneDate, useMelbourneToday } from "@/lib/dates";
 import { checkPhoneValidity, normalizeAuPhone, PHONE_ERROR } from "@/lib/phone";
+import { SuburbField } from "@/components/ui/SuburbField";
 
 /**
  * Submissions go over plain HTTP to the Convex /landing-quote endpoint rather
  * than through the Convex browser client, so this page ships no Convex JS.
  */
+const FIELD =
+  "w-full min-w-0 rounded-sm border-[1.5px] border-border bg-white px-3.5 py-2.5 font-sans text-[15px] text-ink-800 outline-none transition-shadow placeholder:text-ink-400 focus:border-teal-500 focus:shadow-[0_0_0_4px_rgba(44,95,138,0.15)]";
+
 const QUOTE_ENDPOINT = `${process.env.NEXT_PUBLIC_CONVEX_SITE_URL}/landing-quote`;
 
 export function LandingQuoteForm({
@@ -80,8 +84,8 @@ export function LandingQuoteForm({
   }
 
   return (
-    <div id={id} className="mx-auto w-full max-w-[400px] scroll-mt-28 overflow-hidden rounded-md bg-white shadow-floating">
-      <div className="bg-clay-500 px-5 py-3 text-center">
+    <div id={id} className="mx-auto w-full max-w-[400px] scroll-mt-28 rounded-md bg-white shadow-floating">
+      <div className="rounded-t-md bg-clay-500 px-5 py-3 text-center">
         <div className="font-display text-lg font-bold leading-tight text-white">{heading}</div>
       </div>
       <form className="grid gap-2.5 px-5 pt-4 pb-5" onSubmit={handleSubmit}>
@@ -89,23 +93,23 @@ export function LandingQuoteForm({
           {subheading}
         </p>
 
-        <input
+        <SuburbField
           name="movingFrom"
           required
           placeholder="Pickup Location"
           aria-label="Pickup Location"
           value={movingFrom}
-          onChange={(e) => setMovingFrom(e.target.value)}
-          className="w-full min-w-0 rounded-sm border-[1.5px] border-border bg-white px-3.5 py-2.5 font-sans text-[15px] text-ink-800 outline-none transition-shadow placeholder:text-ink-400 focus:border-teal-500 focus:shadow-[0_0_0_4px_rgba(44,95,138,0.15)]"
+          onValueChange={setMovingFrom}
+          inputClassName={FIELD}
         />
-        <input
+        <SuburbField
           name="movingTo"
           required
           placeholder="Drop-Off Location"
           aria-label="Drop-Off Location"
           value={movingTo}
-          onChange={(e) => setMovingTo(e.target.value)}
-          className="w-full min-w-0 rounded-sm border-[1.5px] border-border bg-white px-3.5 py-2.5 font-sans text-[15px] text-ink-800 outline-none transition-shadow placeholder:text-ink-400 focus:border-teal-500 focus:shadow-[0_0_0_4px_rgba(44,95,138,0.15)]"
+          onValueChange={setMovingTo}
+          inputClassName={FIELD}
         />
 
         <input

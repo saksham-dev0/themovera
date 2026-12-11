@@ -168,7 +168,7 @@ export const recordLogin = internalMutation({
       });
       return null;
     }
-    await ctx.db.patch("staff", staff._id, { failedLogins: 0, lockedUntil: undefined });
+    await ctx.db.patch("staff", staff._id, { failedLogins: 0, lockedUntil: undefined, lastLoginAt: Date.now() });
     if (args.token) {
       await ctx.db.insert("sessions", {
         staffId: staff._id,
@@ -187,6 +187,7 @@ export const insertStaff = internalMutation({
     role: staffRole,
     passwordHash: v.string(),
     passwordSalt: v.string(),
+    commissionRate: v.optional(v.number()),
   },
   returns: v.id("staff"),
   handler: async (ctx, args) => {
@@ -194,8 +195,8 @@ export const insertStaff = internalMutation({
       .query("staff")
       .withIndex("by_email", (q) => q.eq("email", args.email))
       .unique();
-    if (existing) throw new ConvexError("A staff member with that email already exists.");
-    return await ctx.db.insert("staff", { ...args, active: true });
+    if (existing) throw new ConvexError("Someone on the team already uses that email.");
+    return await ctx.db.insert("staff", { ...args, active: true, createdAt: Date.now() });
   },
 });
 
@@ -238,6 +239,139 @@ export const purgeExpiredSessions = internalMutation({
         if (++removed >= 500) break;
       }
     }
+    return null;
+  },
+});
+
+// ───────────── Team page (admin) ─────────────
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Everyone on the team, with sign-in details. Admin only. */
+export const team = query({
+  args: { token: v.string() },
+  returns: v.array(
+    v.object({
+      _id: v.id("staff"),
+      name: v.string(),
+      email: v.string(),
+      role: staffRole,
+      active: v.boolean(),
+      commissionRate: v.union(v.number(), v.null()),
+      lastLoginAt: v.union(v.number(), v.null()),
+      createdAt: v.number(),
+      welcomedAt: v.union(v.number(), v.null()),
+      lockedUntil: v.union(v.number(), v.null()),
+      signedIn: v.boolean(),
+      isMe: v.boolean(),
+    }),
+  ),
+  handler: async (ctx, args) => {
+    const me = await requireStaff(ctx, args.token, ["admin"]);
+    const rows = await ctx.db.query("staff").take(200);
+    const out = [];
+    for (const s of rows) {
+      const session = await ctx.db
+        .query("sessions")
+        .withIndex("by_staffId", (q) => q.eq("staffId", s._id))
+        .first();
+      out.push({
+        _id: s._id,
+        name: s.name,
+        email: s.email,
+        role: s.role,
+        active: s.active,
+        commissionRate: s.commissionRate ?? null,
+        lastLoginAt: s.lastLoginAt ?? null,
+        createdAt: s.createdAt ?? s._creationTime,
+        welcomedAt: s.welcomedAt ?? null,
+        // Queries can't read the clock; the page compares this with the time.
+        lockedUntil: s.lockedUntil ?? null,
+        signedIn: session !== null,
+        isMe: s._id === me._id,
+      });
+    }
+    return out;
+  },
+});
+
+/** Admin edits someone's name, email, role, access and commission. */
+export const editStaff = mutation({
+  args: {
+    token: v.string(),
+    staffId: v.id("staff"),
+    name: v.string(),
+    email: v.string(),
+    role: staffRole,
+    active: v.boolean(),
+    commissionRate: v.union(v.number(), v.null()),
+  },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requireStaffMutation(ctx, args.token, ["admin"]);
+    const target = await ctx.db.get("staff", args.staffId);
+    if (target === null) throw new ConvexError("This person isn't on the team any more.");
+    if (me._id === args.staffId && (!args.active || args.role !== "admin")) throw new ConvexError("You can't remove your own admin access.");
+    const name = args.name.trim().slice(0, 100);
+    const email = args.email.trim().toLowerCase().slice(0, 200);
+    if (!name) throw new ConvexError("Enter a name.");
+    if (!EMAIL_RE.test(email)) throw new ConvexError("Enter a valid email address.");
+    if (email !== target.email) {
+      const clash = await ctx.db
+        .query("staff")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .unique();
+      if (clash) throw new ConvexError("Someone on the team already uses that email.");
+    }
+    await ctx.db.patch("staff", args.staffId, {
+      name,
+      email,
+      role: args.role,
+      active: args.active,
+      commissionRate: args.commissionRate === null ? undefined : Math.min(100, Math.max(0, args.commissionRate)),
+    });
+    // Losing access (or changing role) signs them out so the new rights apply at once.
+    if (!args.active || args.role !== target.role || email !== target.email) {
+      const sessions = await ctx.db
+        .query("sessions")
+        .withIndex("by_staffId", (q) => q.eq("staffId", args.staffId))
+        .take(100);
+      for (const s of sessions) await ctx.db.delete("sessions", s._id);
+    }
+    return null;
+  },
+});
+
+/** Admin signs someone out everywhere (e.g. lost phone). */
+export const signOutEverywhere = mutation({
+  args: { token: v.string(), staffId: v.id("staff") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    const me = await requireStaffMutation(ctx, args.token, ["admin"]);
+    if (me._id === args.staffId) throw new ConvexError("Use Sign out to end your own session.");
+    const sessions = await ctx.db
+      .query("sessions")
+      .withIndex("by_staffId", (q) => q.eq("staffId", args.staffId))
+      .take(100);
+    for (const s of sessions) await ctx.db.delete("sessions", s._id);
+    return null;
+  },
+});
+
+export const getStaff = internalQuery({
+  args: { staffId: v.id("staff") },
+  returns: v.union(v.object({ name: v.string(), email: v.string(), role: staffRole, active: v.boolean() }), v.null()),
+  handler: async (ctx, args) => {
+    const s = await ctx.db.get("staff", args.staffId);
+    return s ? { name: s.name, email: s.email, role: s.role, active: s.active } : null;
+  },
+});
+
+export const markWelcomed = internalMutation({
+  args: { staffId: v.id("staff") },
+  returns: v.null(),
+  handler: async (ctx, args) => {
+    await ctx.db.patch("staff", args.staffId, { welcomedAt: Date.now() });
     return null;
   },
 });
